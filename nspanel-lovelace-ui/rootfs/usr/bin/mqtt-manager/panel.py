@@ -9,10 +9,15 @@ import time
 import babel.dates
 from ha_cards import Screensaver, card_factory, detail_open
 import ha_control
+from firmware import FirmwareUpdater
 
 class LovelaceUIPanel:
 
-    def __init__(self, name_panel, settings_panel, msg_out_queue):
+    def __init__(self, name_panel, settings_panel, msg_out_queue, use_ha_api=False):
+        self.updater = FirmwareUpdater(settings_panel, msg_out_queue, use_ha_api)
+        self._last_dim_command = None
+        self._active_detail = None
+        self._last_detail_payload = None
         self.name = name_panel
         self.settings = settings_panel
         self.msg_out_queue = msg_out_queue
@@ -78,19 +83,22 @@ class LovelaceUIPanel:
         #request templates on cards
         if isinstance(self.settings.get("sleepBrightness",""), str) and self.settings.get("sleepBrightness", "").startswith("ha:"):
             libs.home_assistant.cache_template(self.settings.get("sleepBrightness"))
-        if isinstance(self.settings.get("sleepBrightness",""), str) and self.settings.get("screenBrightness", "").startswith("ha:"):
+        if isinstance(self.settings.get("screenBrightness",""), str) and self.settings.get("screenBrightness", "").startswith("ha:"):
             libs.home_assistant.cache_template(self.settings.get("screenBrightness"))
+        # Subscribe now so the first time/date message already carries the text.
+        for key in ("timeAdditionalTemplate", "dateAdditionalTemplate"):
+            self.additional_text(key)
         for c in self.cards.values():
             if hasattr(c, "qrcode"):
                 if c.qrcode.startswith("ha:"):
                     libs.home_assistant.cache_template(c.qrcode)
-            for e in c.entities:
+            for e in c.entities + c.navigation_entities():
                 e.prerender()
         for c in self.hidden_cards.values():
             if hasattr(c, "qrcode"):
                 if c.qrcode.startswith("ha:"):
                     libs.home_assistant.cache_template(c.qrcode)
-            for e in c.entities:
+            for e in c.entities + c.navigation_entities():
                 e.prerender()
         self.screensaver = Screensaver(self.settings["locale"], self.settings["screensaver"], self)
         if self.screensaver.statusIcon1:
@@ -107,21 +115,35 @@ class LovelaceUIPanel:
         while True:
             try:
                 self.schedule.exec_jobs()
+                if any(isinstance(self.settings.get(key), list) for key in ("sleepBrightness", "screenBrightness")):
+                    self.dimmode(only_if_changed=True)
             except Exception:
                 logging.exception("Scheduler execution failed for panel '%s'", self.name)
             time.sleep(1)
+
+    def additional_text(self, key):
+        # AppDaemon treats these settings as templates, so the "ha:" prefix is optional.
+        # The setting name is the update target: ha_event_callback resends time/date on change.
+        template = self.settings.get(key)
+        if not isinstance(template, str) or not template:
+            return ""
+        result = libs.home_assistant.get_template(template, key)
+        return "" if result is None else str(result)
 
     def update_time(self):
         use_timezone = tz.gettz(self.settings["timeZone"])
         time_string = datetime.datetime.now(
             use_timezone).strftime(self.settings["timeFormat"])
-        libs.panel_cmd.send_time(self.msg_out_queue, self.sendTopic, time_string)
+        libs.panel_cmd.send_time(self.msg_out_queue, self.sendTopic, time_string,
+                                 self.additional_text("timeAdditionalTemplate"))
 
     def update_date(self):
         dateformat = self.settings["dateFormat"]
         date_string = babel.dates.format_date(
-            datetime.datetime.now(), dateformat, locale=self.settings["locale"])
-        libs.panel_cmd.send_date(self.msg_out_queue, self.sendTopic, date_string)
+            datetime.datetime.now(tz.gettz(self.settings["timeZone"])), dateformat, locale=self.settings["locale"])
+        # Like AppDaemon, the extra text follows the date directly (use dateFormat: '' for text only).
+        libs.panel_cmd.send_date(self.msg_out_queue, self.sendTopic,
+                                 date_string + self.additional_text("dateAdditionalTemplate"))
 
     def searchCard(self, iid):
         if iid in self.navigate_keys:
@@ -132,29 +154,18 @@ class LovelaceUIPanel:
             return self.hidden_cards[iid]
 
     def ha_event_callback(self, entity_id):
-        #logging.debug(f"{self.name} {entity_id} updated/state changed")
-        if self.current_card and entity_id in self.current_card.get_entities():
+        if self.updater.active:
+            return
+        if entity_id == "timeAdditionalTemplate":
+            return self.update_time()
+        if entity_id == "dateAdditionalTemplate":
+            return self.update_date()
+        active_detail = getattr(self, "_active_detail", None)
+        if active_detail:
+            if entity_id == active_detail[1]:
+                self._render_detail()
+        elif self.current_card and entity_id in self.current_card.get_entities():
             self.render_current_page(requested=True)
-
-            # send update for detail popup in case it's open
-            etype = entity_id.split('.')[0]
-            if etype in ['light', 'timer', 'cover', 'input_select', 'select', 'fan', 'climate']:
-                # figure out iid of entity
-                entity_id_iid = ""
-                for e in self.current_card.entities:
-                    if entity_id == e.entity_id:
-                        entity_id_iid = f'iid.{e.iid}'
-
-                    effectList = None
-                    if etype=="light":
-                        effectList = e.config.get("effectList")
-                if etype == 'light':
-                    libs.panel_cmd.entityUpdateDetail2(self.msg_out_queue, self.sendTopic, detail_open(self.settings["locale"], "popupInSel", entity_id, entity_id_iid, self.msg_out_queue, sendTopic=self.sendTopic, options_list=effectList))
-                    libs.panel_cmd.entityUpdateDetail(self.msg_out_queue, self.sendTopic, detail_open(self.settings["locale"], "popupLight", entity_id, entity_id_iid, self.msg_out_queue, sendTopic=self.sendTopic))
-                elif etype in ['input_select', 'media_player']:
-                    libs.panel_cmd.entityUpdateDetail2(self.msg_out_queue, self.sendTopic, detail_open(self.settings["locale"], etype, entity_id, entity_id_iid, self.msg_out_queue, sendTopic=self.sendTopic))
-                else:
-                    libs.panel_cmd.entityUpdateDetail(self.msg_out_queue, self.sendTopic, detail_open(self.settings["locale"], etype, entity_id, entity_id_iid, self.msg_out_queue, sendTopic=self.sendTopic))
 
         involved_entities = ha_control.calculate_dim_values(
             self.settings.get("sleepTracking"),
@@ -162,21 +173,42 @@ class LovelaceUIPanel:
             self.settings.get("sleepBrightness"),
             self.settings.get("screenBrightness"),
             self.settings.get("sleepOverride"),
+            timezone=self.settings.get("timeZone", "Europe/Berlin"),
             return_involved_entities=True
         )
         if entity_id in involved_entities:
             self.dimmode()
 
 
-    def render_current_page(self, switchPages=False, requested=False):
+    def _render_detail(self, force=False):
+        detail_type, entity_id, panel_id, options = self._active_detail
+        payload = detail_open(self.settings["locale"], detail_type, entity_id, panel_id,
+                              self.msg_out_queue, sendTopic=self.sendTopic, options_list=options)
+        if payload is None:
+            return
+        if force or payload != self._last_detail_payload:
+            command = libs.panel_cmd.entityUpdateDetail2 if detail_type == "popupInSel" else libs.panel_cmd.entityUpdateDetail
+            command(self.msg_out_queue, self.sendTopic, payload)
+            self._last_detail_payload = payload
+
+    def render_current_page(self, switchPages=False, requested=False, force=False):
+        if self.updater.active:
+            return
         if not self.current_card:
             return
+        if switchPages or force:
+            self._active_detail = None
+            self._last_detail_payload = None
+        if (switchPages or force) and self.current_card is self.screensaver:
+            self.screensaver.invalidate()
         if switchPages:
             libs.panel_cmd.page_type(self.msg_out_queue, self.sendTopic, self.current_card.type)
-        if requested:
+        if requested or switchPages:
             self.current_card.render()
 
-    def dimmode(self):
+    def dimmode(self, only_if_changed=False):
+        if self.updater.active:
+            return
         # send dimmode
         dimValue, dimValueNormal = ha_control.calculate_dim_values(
             self.settings.get("sleepTracking"),
@@ -184,6 +216,7 @@ class LovelaceUIPanel:
             self.settings.get("sleepBrightness"),
             self.settings.get("screenBrightness"),
             self.settings.get("sleepOverride"),
+            timezone=self.settings.get("timeZone", "Europe/Berlin"),
         )
 
         backgroundColor = self.settings.get("defaultBackgroundColor", "ha-dark")
@@ -193,7 +226,10 @@ class LovelaceUIPanel:
             backgroundColor = 0
         fontColor = ""
         featExperimentalSliders = self.settings.get("featExperimentalSliders", 0)
-        libs.panel_cmd.dimmode(self.msg_out_queue, self.sendTopic, dimValue, dimValueNormal, backgroundColor, fontColor, featExperimentalSliders)
+        command = (dimValue, dimValueNormal, backgroundColor, fontColor, featExperimentalSliders)
+        if not only_if_changed or command != self._last_dim_command:
+            libs.panel_cmd.dimmode(self.msg_out_queue, self.sendTopic, *command)
+            self._last_dim_command = command
 
     def get_default_card(self):
         defaultCard = self.settings.get("defaultCard")
@@ -209,10 +245,22 @@ class LovelaceUIPanel:
         if len(msg) < 2:
             logging.error("Malformed panel message on '%s': %s", self.name, msg)
             return
+        if msg[0] == "event" and msg[1] == "startup" and len(msg) >= 4:
+            self.current_card = (self.get_default_card() if self.settings.get("screensaver", {}).get("disable", False) else self.screensaver)
+            if self.updater.startup(msg):
+                return
+        if msg[0] == "event" and msg[1] == "buttonPress2":
+            result = self.updater.button(msg)
+            if result == "resume":
+                self.customrecv_event_callback("event,startup")
+                return
+            if result is not None:
+                return
+        if self.updater.active:
+            return
         # run action based on received command
         if msg[0] == "event":
             if msg[1] == "startup":
-                # TODO: Handle Update Messages
                 self.update_date()
                 self.update_time()
 
@@ -234,7 +282,7 @@ class LovelaceUIPanel:
                 self.current_card = self.screensaver
                 self.render_current_page(switchPages=True)
             if msg[1] == "renderCurrentPage":
-                self.render_current_page(requested=True)
+                self.render_current_page(requested=True, force=True)
             if msg[1] == "buttonPress2":
                 if len(msg) < 4:
                     logging.error("Malformed buttonPress2 payload on '%s': %s", self.name, msg)
@@ -251,14 +299,14 @@ class LovelaceUIPanel:
                     "value": value,
                 }
                 if btype == "bExit":
-                    if entity_id in ["screensaver", "screensaver2"] and self.settings.get("screensaver").get("doubleTapToUnlock") and value == "1":
+                    if entity_id in ["screensaver", "screensaver2", "screensaver3"] and self.settings.get("screensaver").get("doubleTapToUnlock") and value == "1":
                         return
 
                     # in case privious_cards is empty add a default card
                     if len(self.privious_cards) == 0:
                         self.privious_cards.append(self.get_default_card())
 
-                    if self.settings.get("defaultCard") and entity_id in ["screensaver", "screensaver2"]:
+                    if self.settings.get("defaultCard") and entity_id in ["screensaver", "screensaver2", "screensaver3"]:
                         logging.debug("Defaulting to card %s", self.settings.get("defaultCard"))
                         self.privious_cards = [self.get_default_card()]
 
@@ -269,7 +317,7 @@ class LovelaceUIPanel:
                 # replace iid with real entity id
                 if entity_id.startswith("iid."):
                     iid = entity_id.split(".")[1]
-                    for e in self.current_card.entities:
+                    for e in self.current_card.entities + self.current_card.navigation_entities():
                         if e.iid == iid:
                             entity_id = e.entity_id
                             entity_config = e.config
@@ -329,14 +377,11 @@ class LovelaceUIPanel:
                 # replace iid with real entity id
                 if entity_id.startswith("iid."):
                     iid = entity_id.split(".")[1]
-                    for e in self.current_card.entities:
+                    for e in self.current_card.entities + self.current_card.navigation_entities():
                         if e.iid == iid:
                             entity_id = e.entity_id
                             if entity_id.startswith("light"):
                                 effectList = e.config.get("effectList")
-                if msg[2] == "popupInSel": #entity_id.split(".")[0] in ['input_select', 'media_player']:
-                    libs.panel_cmd.entityUpdateDetail2(self.msg_out_queue, self.sendTopic, detail_open(self.settings["locale"], msg[2], entity_id, msg[3], self.msg_out_queue, sendTopic=self.sendTopic, options_list=effectList))
-                else:
-                    libs.panel_cmd.entityUpdateDetail(self.msg_out_queue, self.sendTopic, detail_open(self.settings["locale"], msg[2], entity_id, msg[3], self.msg_out_queue, sendTopic=self.sendTopic))
-
-
+                self._active_detail = (msg[2], entity_id, msg[3], effectList)
+                self._last_detail_payload = None
+                self._render_detail(force=True)

@@ -16,95 +16,25 @@
 │ +    //lcd_dev fffb 0002 0000 0020
 │      printh 00 00 00 ff ff ff 88 ff ff ff//Output power on information to serial port
 │      page pageStartup
-│   --- HMI/n2t-out/cardAlarm.txt
-├── +++ HMI/US/portrait/n2t-out/cardAlarm.txt
-│ @@ -7,26 +7,14 @@
-│          Swide up page ID   : disabled
-│          Swide down page ID : disabled
-│          Swide left page ID : disabled
-│          Swide right page ID: disabled
-│      
-│      Events
-│          Preinitialize Event
-│ -            tSend.txt="event,renderCurrentPage"
-│ -            //send calc crc
-│ -            btlen tSend.txt,sys0
-│ -            crcrest 1,0xffff // reset CRC
-│ -            crcputh 55 bb
-│ -            crcputs sys0,2
-│ -            crcputs tSend.txt,0
-│ -            //send cmd
-│ -            printh 55 bb
-│ -            prints sys0,2
-│ -            prints tSend.txt,0
-│ -            prints crcval,2
-│              dim=dimValueNormal
-│              vis p0,0
-│              vis tSend,0
-│              vis tInstruction,0
-│              vis tTmp,0
-│              vis tId,0
-│              vis arm1,0
-│   --- HMI/n2t-out/cardChart.txt
-├── +++ HMI/US/portrait/n2t-out/cardChart.txt
-│ @@ -7,26 +7,14 @@
-│          Swide up page ID   : disabled
-│          Swide down page ID : disabled
-│          Swide left page ID : disabled
-│          Swide right page ID: disabled
-│      
-│      Events
-│          Preinitialize Event
-│ -            tSend.txt="event,renderCurrentPage"
-│ -            //send calc crc
-│ -            btlen tSend.txt,sys0
-│ -            crcrest 1,0xffff // reset CRC
-│ -            crcputh 55 bb
-│ -            crcputs sys0,2
-│ -            crcputs tSend.txt,0
-│ -            //send cmd
-│ -            printh 55 bb
-│ -            prints sys0,2
-│ -            prints tSend.txt,0
-│ -            prints crcval,2
-│              dim=dimValueNormal
-│              vis p0,0
-│              vis tSend,0
-│              vis tInstruction,0
-│              vis tTmp,0
-│              vis tId,0
-│              vis bPrev,0
 │   --- HMI/n2t-out/cardEntities.txt
 ├── +++ HMI/US/portrait/n2t-out/cardEntities.txt
-│ @@ -7,27 +7,14 @@
-│          Swide up page ID   : disabled
-│          Swide down page ID : disabled
-│          Swide left page ID : disabled
-│          Swide right page ID: disabled
-│      
-│      Events
-│          Preinitialize Event
-│ -            tSend.txt="event,renderCurrentPage"
-│ -            //send calc crc
-│ -            btlen tSend.txt,sys0
-│ -            crcrest 1,0xffff // reset CRC
-│ -            crcputh 55 bb
-│ -            crcputs sys0,2
-│ -            crcputs tSend.txt,0
-│ -            //send cmd
-│ -            printh 55 bb
-│ -            prints sys0,2
-│ -            prints tSend.txt,0
-│ -            prints crcval,2
-│ -            dim=dimValueNormal
+│ @@ -20,15 +20,14 @@
+│              crcputs tSend.txt,0
+│              //send cmd
+│              printh 55 bb
+│              prints sys0,2
+│              prints tSend.txt,0
+│              prints crcval,2
 │              dim=dimValueNormal
+│ -            dim=dimValueNormal
 │              //wup=cardEntities
 │              //remove background & activate reparse mode
 │              vis p0,0
 │              recmod=1
 │              baud=115200
 │              //debug stuff
-│ @@ -73,16 +60,36 @@
+│              vis tTmp,0
+│ @@ -73,16 +72,36 @@
 │              vis tIcon4,0
 │              vis tEntity4,0
 │              vis bText4,0
@@ -142,7 +72,7 @@
 │                      b[sys0].pco=defaultFontColor
 │                  }
 │                  if(b[sys0].type==53&&defaultBcoColor==0)
-│ @@ -98,45 +105,57 @@
+│ @@ -98,45 +117,57 @@
 │                  }
 │              }
 │          
@@ -206,7 +136,7 @@
 │          Text          : 
 │          Max. Text Size: 500
 │      
-│ @@ -166,14 +185,26 @@
+│ @@ -166,14 +197,26 @@
 │      
 │  Variable (string) type4
 │      Attributes
@@ -233,7 +163,7 @@
 │          Send Component ID  : disabled
 │          Associated Keyboard: none
 │          Value              : 0
-│ @@ -198,14 +229,30 @@
+│ @@ -198,14 +241,30 @@
 │      Attributes
 │          Scope              : local
 │          Dragging           : 0
@@ -264,7 +194,7 @@
 │          Send Component ID  : disabled
 │          Associated Keyboard: none
 │          Text               : tEntity1
-│ @@ -234,14 +281,32 @@
+│ @@ -234,14 +293,32 @@
 │          Scope              : local
 │          Dragging           : 0
 │          Send Component ID  : disabled
@@ -297,7 +227,7 @@
 │          Send Component ID  : disabled
 │          Associated Keyboard: none
 │          Text               : 
-│ @@ -279,14 +344,32 @@
+│ @@ -279,14 +356,32 @@
 │          Scope              : local
 │          Dragging           : 0
 │          Send Component ID  : disabled
@@ -330,7 +260,7 @@
 │          Send Component ID  : disabled
 │          Associated Keyboard: none
 │          Text               : 
-│ @@ -420,14 +503,68 @@
+│ @@ -420,14 +515,68 @@
 │              crcputs tSend.txt,0
 │              //send cmd
 │              printh 55 bb
@@ -399,7 +329,7 @@
 │          Send Component ID: disabled
 │          State            : unpressed
 │          Text             : î
-│ @@ -516,14 +653,62 @@
+│ @@ -516,14 +665,62 @@
 │              crcputs tSend.txt,0
 │              //send cmd
 │              printh 55 bb
@@ -462,7 +392,7 @@
 │          Send Component ID: disabled
 │          State            : unpressed
 │          Text             : î³
-│ @@ -660,14 +845,62 @@
+│ @@ -660,14 +857,62 @@
 │              crcputs tSend.txt,0
 │              //send cmd
 │              printh 55 bb
@@ -525,7 +455,7 @@
 │          Send Component ID: disabled
 │          State            : unpressed
 │          Text             : 
-│ @@ -756,14 +989,62 @@
+│ @@ -756,14 +1001,62 @@
 │              crcputs tSend.txt,0
 │              //send cmd
 │              printh 55 bb
@@ -588,7 +518,7 @@
 │          Send Component ID: disabled
 │          State            : unpressed
 │          Text             : î
-│ @@ -852,14 +1133,62 @@
+│ @@ -852,14 +1145,62 @@
 │              crcputs tSend.txt,0
 │              //send cmd
 │              printh 55 bb
@@ -651,7 +581,7 @@
 │          Send Component ID: disabled
 │          State            : unpressed
 │          Text             : 
-│ @@ -956,14 +1285,66 @@
+│ @@ -956,14 +1297,66 @@
 │              crcputs tSend.txt,0
 │              //send cmd
 │              printh 55 bb
@@ -718,7 +648,7 @@
 │          Send Component ID: disabled
 │      
 │      Events
-│ @@ -1112,14 +1493,92 @@
+│ @@ -1112,14 +1505,92 @@
 │                  page popupInSel
 │              }
 │              if(type4.txt=="timer")
@@ -811,7 +741,7 @@
 │          Send Component ID: disabled
 │      
 │      Events
-│ @@ -1843,14 +2302,312 @@
+│ @@ -1843,14 +2314,312 @@
 │                                              covx tTmp.txt,sys0,0,0
 │                                              hSlider4.minval=sys0
 │                                              //third value is max value
@@ -1124,65 +1054,9 @@
 │                                          //command format pageType,specialPageName
 │                                          //write name of speical page to tId
 │                                          spstr strCommand.txt,tId.txt,"~",1
-│   --- HMI/n2t-out/cardGrid.txt
-├── +++ HMI/US/portrait/n2t-out/cardGrid.txt
-│ @@ -7,26 +7,14 @@
-│          Swide up page ID   : disabled
-│          Swide down page ID : disabled
-│          Swide left page ID : disabled
-│          Swide right page ID: disabled
-│      
-│      Events
-│          Preinitialize Event
-│ -            tSend.txt="event,renderCurrentPage"
-│ -            //send calc crc
-│ -            btlen tSend.txt,sys0
-│ -            crcrest 1,0xffff // reset CRC
-│ -            crcputh 55 bb
-│ -            crcputs sys0,2
-│ -            crcputs tSend.txt,0
-│ -            //send cmd
-│ -            printh 55 bb
-│ -            prints sys0,2
-│ -            prints tSend.txt,0
-│ -            prints crcval,2
-│              dim=dimValueNormal
-│              //remove background & activate reparse mode
-│              vis p0,0
-│              recmod=1
-│              baud=115200
-│              //debug stuff
-│              vis tTmp,0
 │   --- HMI/n2t-out/cardGrid2.txt
 ├── +++ HMI/US/portrait/n2t-out/cardGrid2.txt
-│ @@ -7,26 +7,14 @@
-│          Swide up page ID   : disabled
-│          Swide down page ID : disabled
-│          Swide left page ID : disabled
-│          Swide right page ID: disabled
-│      
-│      Events
-│          Preinitialize Event
-│ -            tSend.txt="event,renderCurrentPage"
-│ -            //send calc crc
-│ -            btlen tSend.txt,sys0
-│ -            crcrest 1,0xffff // reset CRC
-│ -            crcputh 55 bb
-│ -            crcputs sys0,2
-│ -            crcputs tSend.txt,0
-│ -            //send cmd
-│ -            printh 55 bb
-│ -            prints sys0,2
-│ -            prints tSend.txt,0
-│ -            prints crcval,2
-│              dim=dimValueNormal
-│              //remove background & activate reparse mode
-│              vis p0,0
-│              recmod=1
-│              baud=115200
-│              //debug stuff
-│              vis tTmp,0
-│ @@ -37,26 +25,28 @@
+│ @@ -37,26 +37,28 @@
 │              vis bEntity2,0
 │              vis bEntity3,0
 │              vis bEntity4,0
@@ -1212,7 +1086,7 @@
 │                      b[sys0].pco=defaultFontColor
 │                  }
 │              }
-│ @@ -105,14 +95,20 @@
+│ @@ -105,14 +107,20 @@
 │      
 │  Variable (string) entn8
 │      Attributes
@@ -1233,7 +1107,7 @@
 │          Max. Text Size: 80
 │      
 │  Variable (string) nent2
-│ @@ -177,14 +173,20 @@
+│ @@ -177,14 +185,20 @@
 │      
 │  Variable (string) type8
 │      Attributes
@@ -1254,7 +1128,7 @@
 │          Send Component ID  : disabled
 │          Associated Keyboard: none
 │          Text               : tEntity1
-│ @@ -249,14 +251,23 @@
+│ @@ -249,14 +263,23 @@
 │          Scope              : local
 │          Dragging           : 0
 │          Send Component ID  : disabled
@@ -1278,7 +1152,7 @@
 │          Send Component ID  : disabled
 │          Associated Keyboard: none
 │          Text               : 
-│ @@ -643,14 +654,58 @@
+│ @@ -643,14 +666,58 @@
 │              crcputs tSend.txt,0
 │              //send cmd
 │              printh 55 bb
@@ -1302,10 +1176,10 @@
 │ +            pageIcons.tTmp1.txt=tEntity9.txt
 │ +            pageIcons.tTmp2.txt=entn9.txt
 │ +            pageIcons.tTmp3.txt=bEntity9.txt
-│ +            if(type9.txt=="shutter")
-│ +            {
-│ +                page popupShutter
-│ +            }
+│ +            //if(type9.txt=="shutter")
+│ +            //{
+│ +            //  page popupShutter
+│ +            //}
 │ +            if(type9.txt=="input_sel")
 │ +            {
 │ +                page popupInSel
@@ -1337,7 +1211,7 @@
 │          Send Component ID: disabled
 │          State            : unpressed
 │          Text             : î³
-│ @@ -1105,14 +1160,46 @@
+│ @@ -1109,14 +1176,46 @@
 │                                              spstr strCommand.txt,tTmp.txt,"~",59
 │                                              covx tTmp.txt,sys0,0,0
 │                                              bEntity8.pco=sys0
@@ -1384,94 +1258,9 @@
 │                                          //command format pageType,specialPageName
 │                                          //write name of speical page to tId
 │                                          spstr strCommand.txt,tId.txt,"~",1
-│   --- HMI/n2t-out/cardLChart.txt
-├── +++ HMI/US/portrait/n2t-out/cardLChart.txt
-│ @@ -7,26 +7,14 @@
-│          Swide up page ID   : disabled
-│          Swide down page ID : disabled
-│          Swide left page ID : disabled
-│          Swide right page ID: disabled
-│      
-│      Events
-│          Preinitialize Event
-│ -            tSend.txt="event,renderCurrentPage"
-│ -            //send calc crc
-│ -            btlen tSend.txt,sys0
-│ -            crcrest 1,0xffff // reset CRC
-│ -            crcputh 55 bb
-│ -            crcputs sys0,2
-│ -            crcputs tSend.txt,0
-│ -            //send cmd
-│ -            printh 55 bb
-│ -            prints sys0,2
-│ -            prints tSend.txt,0
-│ -            prints crcval,2
-│              dim=dimValueNormal
-│              vis p0,0
-│              vis tSend,0
-│              vis tInstruction,0
-│              vis tTmp,0
-│              vis tId,0
-│              vis bPrev,0
-│   --- HMI/n2t-out/cardMedia.txt
-├── +++ HMI/US/portrait/n2t-out/cardMedia.txt
-│ @@ -7,26 +7,14 @@
-│          Swide up page ID   : disabled
-│          Swide down page ID : disabled
-│          Swide left page ID : disabled
-│          Swide right page ID: disabled
-│      
-│      Events
-│          Preinitialize Event
-│ -            tSend.txt="event,renderCurrentPage"
-│ -            //send calc crc
-│ -            btlen tSend.txt,sys0
-│ -            crcrest 1,0xffff // reset CRC
-│ -            crcputh 55 bb
-│ -            crcputs sys0,2
-│ -            crcputs tSend.txt,0
-│ -            //send cmd
-│ -            printh 55 bb
-│ -            prints sys0,2
-│ -            prints tSend.txt,0
-│ -            prints crcval,2
-│              dim=dimValueNormal
-│              vis p0,0
-│              vis tSend,0
-│              vis tInstruction,0
-│              vis tTmp,0
-│              vis tId,0
-│              vis t5,0
 │   --- HMI/n2t-out/cardPower.txt
 ├── +++ HMI/US/portrait/n2t-out/cardPower.txt
-│ @@ -7,26 +7,14 @@
-│          Swide up page ID   : disabled
-│          Swide down page ID : disabled
-│          Swide left page ID : disabled
-│          Swide right page ID: disabled
-│      
-│      Events
-│          Preinitialize Event
-│ -            tSend.txt="event,renderCurrentPage"
-│ -            //send calc crc
-│ -            btlen tSend.txt,sys0
-│ -            crcrest 1,0xffff // reset CRC
-│ -            crcputh 55 bb
-│ -            crcputs sys0,2
-│ -            crcputs tSend.txt,0
-│ -            //send cmd
-│ -            printh 55 bb
-│ -            prints sys0,2
-│ -            prints tSend.txt,0
-│ -            prints crcval,2
-│              dim=dimValueNormal
-│              vis p0,0
-│              vis tSend,0
-│              vis tInstruction,0
-│              vis tTmp,0
-│              vis tId,0
-│              vis bPrev,0
-│ @@ -57,16 +45,16 @@
+│ @@ -57,16 +57,16 @@
 │                      b[sys0].bco=defaultBcoColor
 │                      b[sys0].pco=defaultFontColor
 │                  }
@@ -1490,7 +1279,7 @@
 │          
 │  Variable (string) nent1
 │      Attributes
-│ @@ -87,39 +75,75 @@
+│ @@ -87,39 +87,75 @@
 │          Max. Text Size: 1000
 │      
 │  Variable (int32) t0Speed
@@ -1566,7 +1355,7 @@
 │          Max. Text Size: 20
 │      
 │  Variable (string) tInstruction
-│ @@ -145,23 +169,14 @@
+│ @@ -145,23 +181,14 @@
 │          Scope              : local
 │          Dragging           : 0
 │          Send Component ID  : disabled
@@ -1590,7 +1379,7 @@
 │          Send Component ID  : disabled
 │          Associated Keyboard: none
 │          Text               : 
-│ @@ -181,23 +196,14 @@
+│ @@ -181,23 +208,14 @@
 │          Scope              : local
 │          Dragging           : 0
 │          Send Component ID  : disabled
@@ -1614,7 +1403,7 @@
 │          Send Component ID  : disabled
 │          Associated Keyboard: none
 │          Text               : 
-│ @@ -208,23 +214,14 @@
+│ @@ -208,23 +226,14 @@
 │          Scope              : local
 │          Dragging           : 0
 │          Send Component ID  : disabled
@@ -1638,7 +1427,7 @@
 │          Send Component ID  : disabled
 │          Associated Keyboard: none
 │          Text               : 
-│ @@ -235,23 +232,14 @@
+│ @@ -235,23 +244,14 @@
 │          Scope              : local
 │          Dragging           : 0
 │          Send Component ID  : disabled
@@ -1662,7 +1451,7 @@
 │          Send Component ID  : disabled
 │          Associated Keyboard: none
 │          Text               : 
-│ @@ -262,23 +250,14 @@
+│ @@ -262,23 +262,14 @@
 │          Scope              : local
 │          Dragging           : 0
 │          Send Component ID  : disabled
@@ -1686,7 +1475,7 @@
 │          Send Component ID  : disabled
 │          Associated Keyboard: none
 │          Text               : 
-│ @@ -289,23 +268,14 @@
+│ @@ -289,23 +280,14 @@
 │          Scope              : local
 │          Dragging           : 0
 │          Send Component ID  : disabled
@@ -1710,7 +1499,7 @@
 │          Send Component ID  : disabled
 │          Associated Keyboard: none
 │          Text               : 
-│ @@ -510,85 +480,79 @@
+│ @@ -510,85 +492,79 @@
 │                      h0.val=h0.minval
 │                  }
 │                  if(sys0<h0.minval)
@@ -1796,7 +1585,7 @@
 │          Scope      : local
 │          Period (ms): 50
 │          Enabled    : yes
-│ @@ -974,15 +938,15 @@
+│ @@ -978,15 +954,15 @@
 │                                          }
 │                                          if(tId.txt=="cardChart")
 │                                          {
@@ -1813,64 +1602,6 @@
 │                                          // get set time to global variable
 │                                          spstr strCommand.txt,pageIcons.vaTime.txt,"~",1
 │                                      }
-│   --- HMI/n2t-out/cardQR.txt
-├── +++ HMI/US/portrait/n2t-out/cardQR.txt
-│ @@ -7,26 +7,14 @@
-│          Swide up page ID   : disabled
-│          Swide down page ID : disabled
-│          Swide left page ID : disabled
-│          Swide right page ID: disabled
-│      
-│      Events
-│          Preinitialize Event
-│ -            tSend.txt="event,renderCurrentPage"
-│ -            //send calc crc
-│ -            btlen tSend.txt,sys0
-│ -            crcrest 1,0xffff // reset CRC
-│ -            crcputh 55 bb
-│ -            crcputs sys0,2
-│ -            crcputs tSend.txt,0
-│ -            //send cmd
-│ -            printh 55 bb
-│ -            prints sys0,2
-│ -            prints tSend.txt,0
-│ -            prints crcval,2
-│              dim=dimValueNormal
-│              vis p0,0
-│              vis tSend,0
-│              vis tInstruction,0
-│              vis tTmp,0
-│              vis tId,0
-│              vis bPrev,0
-│   --- HMI/n2t-out/cardThermo.txt
-├── +++ HMI/US/portrait/n2t-out/cardThermo.txt
-│ @@ -7,26 +7,14 @@
-│          Swide up page ID   : disabled
-│          Swide down page ID : disabled
-│          Swide left page ID : disabled
-│          Swide right page ID: disabled
-│      
-│      Events
-│          Preinitialize Event
-│ -            tSend.txt="event,renderCurrentPage"
-│ -            //send calc crc
-│ -            btlen tSend.txt,sys0
-│ -            crcrest 1,0xffff // reset CRC
-│ -            crcputh 55 bb
-│ -            crcputs sys0,2
-│ -            crcputs tSend.txt,0
-│ -            //send cmd
-│ -            printh 55 bb
-│ -            prints sys0,2
-│ -            prints tSend.txt,0
-│ -            prints crcval,2
-│              dim=dimValueNormal
-│              vis p0,0
-│              vis tSend,0
-│              vis tInstruction,0
-│              vis tTmp,0
-│              vis tId,0
-│              vis xTempMin1,0
 │   --- HMI/n2t-out/pageStartup.txt
 ├── +++ HMI/US/portrait/n2t-out/pageStartup.txt
 │ @@ -34,20 +34,14 @@
@@ -1945,6 +1676,56 @@
 │                                      }
 │                                      if(tInstruction.txt=="pageType")
 │                                      {
+│   --- HMI/n2t-out/popupFan.txt
+├── +++ HMI/US/portrait/n2t-out/popupFan.txt
+│ @@ -562,22 +562,14 @@
+│                                          {
+│                                              page pageStartup
+│                                          }
+│                                          if(tId.txt=="screensaver")
+│                                          {
+│                                              page screensaver
+│                                          }
+│ -                                        if(tId.txt=="screensaver2")
+│ -                                        {
+│ -                                            page screensaver2
+│ -                                        }
+│ -                                        if(tId.txt=="screensaver3")
+│ -                                        {
+│ -                                            page screensaver3
+│ -                                        }
+│                                          if(tId.txt=="cardEntities")
+│                                          {
+│                                              page cardEntities
+│                                          }
+│                                          if(tId.txt=="cardGrid")
+│                                          {
+│                                              page cardGrid
+│   --- HMI/n2t-out/popupInSel.txt
+├── +++ HMI/US/portrait/n2t-out/popupInSel.txt
+│ @@ -917,22 +917,14 @@
+│                                          {
+│                                              page pageStartup
+│                                          }
+│                                          if(tId.txt=="screensaver")
+│                                          {
+│                                              page screensaver
+│                                          }
+│ -                                        if(tId.txt=="screensaver2")
+│ -                                        {
+│ -                                            page screensaver2
+│ -                                        }
+│ -                                        if(tId.txt=="screensaver3")
+│ -                                        {
+│ -                                            page screensaver3
+│ -                                        }
+│                                          if(tId.txt=="cardEntities")
+│                                          {
+│                                              page cardEntities
+│                                          }
+│                                          if(tId.txt=="cardGrid")
+│                                          {
+│                                              page cardGrid
 │   --- HMI/n2t-out/popupLight.txt
 ├── +++ HMI/US/portrait/n2t-out/popupLight.txt
 │ @@ -48,33 +48,33 @@
@@ -2005,6 +1786,54 @@
 │                                          covx tTmp.txt,sys0,0,0
 │                                          tIcon1.pco=sys0
 │                                          // get Button State
+│ @@ -626,22 +621,14 @@
+│                                          {
+│                                              page pageStartup
+│                                          }
+│                                          if(tId.txt=="screensaver")
+│                                          {
+│                                              page screensaver
+│                                          }
+│ -                                        if(tId.txt=="screensaver2")
+│ -                                        {
+│ -                                            page screensaver2
+│ -                                        }
+│ -                                        if(tId.txt=="screensaver3")
+│ -                                        {
+│ -                                            page screensaver3
+│ -                                        }
+│                                          if(tId.txt=="cardEntities")
+│                                          {
+│                                              page cardEntities
+│                                          }
+│                                          if(tId.txt=="cardGrid")
+│                                          {
+│                                              page cardGrid
+│   --- HMI/n2t-out/popupLightNew.txt
+├── +++ HMI/US/portrait/n2t-out/popupLightNew.txt
+│ @@ -592,22 +592,14 @@
+│                                          {
+│                                              page pageStartup
+│                                          }
+│                                          if(tId.txt=="screensaver")
+│                                          {
+│                                              page screensaver
+│                                          }
+│ -                                        if(tId.txt=="screensaver2")
+│ -                                        {
+│ -                                            page screensaver2
+│ -                                        }
+│ -                                        if(tId.txt=="screensaver3")
+│ -                                        {
+│ -                                            page screensaver3
+│ -                                        }
+│                                          if(tId.txt=="cardEntities")
+│                                          {
+│                                              page cardEntities
+│                                          }
+│                                          if(tId.txt=="cardGrid")
+│                                          {
+│                                              page cardGrid
 │   --- HMI/n2t-out/popupNotify.txt
 ├── +++ HMI/US/portrait/n2t-out/popupNotify.txt
 │ @@ -348,15 +348,15 @@
@@ -2024,7 +1853,26 @@
 │                                      }
 │                                      if(tInstruction.txt=="exitPopup")
 │                                      {
-│ @@ -439,18 +439,14 @@
+│ @@ -389,18 +389,14 @@
+│                                          {
+│                                              page screensaver
+│                                          }
+│                                          if(tId.txt=="screensaver2")
+│                                          {
+│                                              page screensaver2
+│                                          }
+│ -                                        if(tId.txt=="screensaver3")
+│ -                                        {
+│ -                                            page screensaver3
+│ -                                        }
+│                                          if(tId.txt=="cardEntities")
+│                                          {
+│                                              page cardEntities
+│                                          }
+│                                          if(tId.txt=="cardGrid")
+│                                          {
+│                                              page cardGrid
+│ @@ -443,18 +439,14 @@
 │                                          {
 │                                              page cardPower
 │                                          }
@@ -2043,28 +1891,91 @@
 │                                  }
 │                              }
 │                          }
+│   --- HMI/n2t-out/popupShutter.txt
+├── +++ HMI/US/portrait/n2t-out/popupShutter.txt
+│ @@ -613,22 +613,14 @@
+│                                          {
+│                                              page pageStartup
+│                                          }
+│                                          if(tId.txt=="screensaver")
+│                                          {
+│                                              page screensaver
+│                                          }
+│ -                                        if(tId.txt=="screensaver2")
+│ -                                        {
+│ -                                            page screensaver2
+│ -                                        }
+│ -                                        if(tId.txt=="screensaver3")
+│ -                                        {
+│ -                                            page screensaver3
+│ -                                        }
+│                                          if(tId.txt=="cardEntities")
+│                                          {
+│                                              page cardEntities
+│                                          }
+│                                          if(tId.txt=="cardGrid")
+│                                          {
+│                                              page cardGrid
+│   --- HMI/n2t-out/popupThermo.txt
+├── +++ HMI/US/portrait/n2t-out/popupThermo.txt
+│ @@ -880,22 +880,14 @@
+│                                          {
+│                                              page pageStartup
+│                                          }
+│                                          if(tId.txt=="screensaver")
+│                                          {
+│                                              page screensaver
+│                                          }
+│ -                                        if(tId.txt=="screensaver2")
+│ -                                        {
+│ -                                            page screensaver2
+│ -                                        }
+│ -                                        if(tId.txt=="screensaver3")
+│ -                                        {
+│ -                                            page screensaver3
+│ -                                        }
+│                                          if(tId.txt=="cardEntities")
+│                                          {
+│                                              page cardEntities
+│                                          }
+│                                          if(tId.txt=="cardGrid")
+│                                          {
+│                                              page cardGrid
+│   --- HMI/n2t-out/popupTimer.txt
+├── +++ HMI/US/portrait/n2t-out/popupTimer.txt
+│ @@ -849,22 +849,14 @@
+│                                          {
+│                                              page pageStartup
+│                                          }
+│                                          if(tId.txt=="screensaver")
+│                                          {
+│                                              page screensaver
+│                                          }
+│ -                                        if(tId.txt=="screensaver2")
+│ -                                        {
+│ -                                            page screensaver2
+│ -                                        }
+│ -                                        if(tId.txt=="screensaver3")
+│ -                                        {
+│ -                                            page screensaver3
+│ -                                        }
+│                                          if(tId.txt=="cardEntities")
+│                                          {
+│                                              page cardEntities
+│                                          }
+│                                          if(tId.txt=="cardGrid")
+│                                          {
+│                                              page cardGrid
 │   --- HMI/n2t-out/screensaver.txt
 ├── +++ HMI/US/portrait/n2t-out/screensaver.txt
-│ @@ -7,27 +7,14 @@
-│          Swide up page ID   : disabled
-│          Swide down page ID : disabled
-│          Swide left page ID : disabled
-│          Swide right page ID: disabled
-│      
-│      Events
-│          Preinitialize Event
-│ -            tSend.txt="event,renderCurrentPage"
-│ -            //send calc crc
-│ -            btlen tSend.txt,sys0
-│ -            crcrest 1,0xffff // reset CRC
-│ -            crcputh 55 bb
-│ -            crcputs sys0,2
-│ -            crcputs tSend.txt,0
-│ -            //send cmd
-│ -            printh 55 bb
-│ -            prints sys0,2
-│ -            prints tSend.txt,0
-│ -            prints crcval,2
+│ @@ -19,15 +19,14 @@
+│              crcputs sys0,2
+│              crcputs tSend.txt,0
+│              //send cmd
+│              printh 55 bb
+│              prints sys0,2
+│              prints tSend.txt,0
+│              prints crcval,2
 │ -            dim=dimValueNormal
 │              recmod=1
 │              baud=115200
@@ -2073,7 +1984,7 @@
 │              vis p0,0
 │              vis tNotifyHead,0
 │              vis tNotifyText,0
-│ @@ -41,17 +28,14 @@
+│ @@ -41,17 +40,14 @@
 │              }
 │              tDate.txt=pageIcons.vaDate.txt
 │              dim=dimValue
@@ -2091,7 +2002,7 @@
 │          Max. Text Size: 600
 │      
 │  Variable (string) strTmp
-│ @@ -115,34 +99,14 @@
+│ @@ -115,34 +111,14 @@
 │          Value: 0
 │      
 │  Variable (int32) ycR
@@ -2126,7 +2037,28 @@
 │          Send Component ID  : disabled
 │          Associated Keyboard: none
 │          Text               : |
-│ @@ -485,17 +449,14 @@
+│ @@ -398,20 +374,14 @@
+│          Timer Event
+│              if(tc0.val!=0)
+│              {
+│                  xc2.val=tch0
+│                  yc2.val=tch1
+│              }
+│          
+│ -Timer tm1
+│ -    Attributes
+│ -        Scope      : local
+│ -        Period (ms): 400
+│ -        Enabled    : yes
+│ -    
+│  Timer tmSerial
+│      Attributes
+│          Scope      : local
+│          Period (ms): 50
+│          Enabled    : yes
+│      
+│      Events
+│ @@ -491,17 +461,14 @@
 │                                          //get set time to global variable
 │                                          spstr strCommand.txt,pageIcons.vaTime.txt,"~",1
 │                                          spstr pageIcons.vaTime.txt,tTime.txt,"?",0
@@ -2144,7 +2076,7 @@
 │                                      }
 │                                      if(tInstruction.txt=="date")
 │                                      {
-│ @@ -612,20 +573,14 @@
+│ @@ -618,20 +585,14 @@
 │                                          {
 │                                              vis tMainIcon,1
 │                                              vis tMainIconAlt,0
@@ -2167,26 +2099,14 @@
 │                                          if(tTime.bco!=screensaver.bco)
 │   --- HMI/n2t-out/screensaver2.txt
 ├── +++ HMI/US/portrait/n2t-out/screensaver2.txt
-│ @@ -7,27 +7,14 @@
-│          Swide up page ID   : disabled
-│          Swide down page ID : disabled
-│          Swide left page ID : disabled
-│          Swide right page ID: disabled
-│      
-│      Events
-│          Preinitialize Event
-│ -            tSend.txt="event,renderCurrentPage"
-│ -            //send calc crc
-│ -            btlen tSend.txt,sys0
-│ -            crcrest 1,0xffff // reset CRC
-│ -            crcputh 55 bb
-│ -            crcputs sys0,2
-│ -            crcputs tSend.txt,0
-│ -            //send cmd
-│ -            printh 55 bb
-│ -            prints sys0,2
-│ -            prints tSend.txt,0
-│ -            prints crcval,2
+│ @@ -19,15 +19,14 @@
+│              crcputs sys0,2
+│              crcputs tSend.txt,0
+│              //send cmd
+│              printh 55 bb
+│              prints sys0,2
+│              prints tSend.txt,0
+│              prints crcval,2
 │ -            dim=dimValueNormal
 │              recmod=1
 │              baud=115200
@@ -2195,7 +2115,7 @@
 │              vis p0,0
 │              vis tNotifyHead,0
 │              vis tNotifyText,0
-│ @@ -41,52 +28,19 @@
+│ @@ -41,52 +40,19 @@
 │              }
 │              tDate.txt=pageIcons.vaDate.txt
 │              dim=dimValue
@@ -2249,7 +2169,7 @@
 │          Text          : 
 │          Max. Text Size: 2
 │      
-│ @@ -96,27 +50,27 @@
+│ @@ -96,27 +62,27 @@
 │          Text          : 
 │          Max. Text Size: 25
 │      
@@ -2279,7 +2199,7 @@
 │          Value: 0
 │      
 │  Variable (int32) xc1
-│ @@ -370,165 +324,50 @@
+│ @@ -370,165 +336,50 @@
 │          Scope              : local
 │          Dragging           : 0
 │          Send Component ID  : disabled
@@ -2445,7 +2365,7 @@
 │          Send Component ID  : disabled
 │          Associated Keyboard: none
 │          Text               : PM
-│ @@ -710,15 +549,14 @@
+│ @@ -710,15 +561,14 @@
 │                                          if(tTmp.txt!="")
 │                                          {
 │                                              covx tTmp.txt,defaultFontColor,0,0
@@ -2461,7 +2381,7 @@
 │                                          if(tAMPM.txt=="")
 │                                          {
 │                                              vis tAMPM,0
-│ @@ -839,44 +677,34 @@
+│ @@ -839,44 +689,34 @@
 │                                          //e6Val
 │                                          spstr strCommand.txt,e6Val.txt,"~",60
 │                                          //f1Icon
@@ -2506,3 +2426,145 @@
 │                                          spstr strCommand.txt,tNotifyText.txt,"~",2
 │                                          if(tNotifyHead.txt!=""||tNotifyText.txt!="")
 │                                          {
+│   --- HMI/n2t-out/screensaver3.txt
+├── +++ HMI/US/portrait/n2t-out/screensaver3.txt
+│ @@ -19,15 +19,14 @@
+│              crcputs sys0,2
+│              crcputs tSend.txt,0
+│              //send cmd
+│              printh 55 bb
+│              prints sys0,2
+│              prints tSend.txt,0
+│              prints crcval,2
+│ -            dim=dimValueNormal
+│              recmod=1
+│              baud=115200
+│              vis tInstruction,0
+│              vis tTmp,0
+│              vis p0,0
+│              vis tNotifyHead,0
+│              vis tNotifyText,0
+│ @@ -41,17 +40,14 @@
+│              }
+│              tDate.txt=pageIcons.vaDate.txt
+│              dim=dimValue
+│              vis tSend,0
+│              //page open event
+│              // clear weather elements, to keep example content in HMI
+│          
+│ -        Postinitialize Event
+│ -            click m0,1
+│ -        
+│  Variable (string) strCommand
+│      Attributes
+│          Scope         : local
+│          Text          : 
+│          Max. Text Size: 600
+│      
+│  Variable (string) strTmp
+│ @@ -115,34 +111,14 @@
+│          Value: 0
+│      
+│  Variable (int32) ycR
+│      Attributes
+│          Scope: local
+│          Value: 0
+│      
+│ -Text m0
+│ -    Attributes
+│ -        Scope              : local
+│ -        Dragging           : 0
+│ -        Send Component ID  : disabled
+│ -        Associated Keyboard: none
+│ -        Text               : 
+│ -        Max. Text Size     : 10
+│ -    
+│ -    Events
+│ -        Touch Press Event
+│ -            tTmp.txt="change model conf to us-l/p "
+│ -            strlen tTmp.txt,sys1
+│ -            sya1=sys1*11+m0.h-48/2
+│ -            for(sys0=0;sys0<sys1;sys0++)
+│ -            {
+│ -                substr tTmp.txt,strTmp.txt,sys0,1
+│ -                xstr m0.x-5,sys0*-11+m0.y+sya1,23,20,6,WHITE,RED,2,1,3,strTmp.txt
+│ -            }
+│ -        
+│  Text t10
+│      Attributes
+│          Scope              : local
+│          Dragging           : 0
+│          Send Component ID  : disabled
+│          Associated Keyboard: none
+│          Text               : |
+│ @@ -290,20 +266,14 @@
+│          Timer Event
+│              if(tc0.val!=0)
+│              {
+│                  xc2.val=tch0
+│                  yc2.val=tch1
+│              }
+│          
+│ -Timer tm1
+│ -    Attributes
+│ -        Scope      : local
+│ -        Period (ms): 400
+│ -        Enabled    : yes
+│ -    
+│  Timer tmSerial
+│      Attributes
+│          Scope      : local
+│          Period (ms): 50
+│          Enabled    : yes
+│      
+│      Events
+│ @@ -383,17 +353,14 @@
+│                                          //get set time to global variable
+│                                          spstr strCommand.txt,pageIcons.vaTime.txt,"~",1
+│                                          spstr pageIcons.vaTime.txt,tTime.txt,"?",0
+│                                          spstr pageIcons.vaTime.txt,tAMPM.txt,"?",1
+│                                          if(tAMPM.txt=="")
+│                                          {
+│                                              vis tAMPM,0
+│ -                                        }else
+│ -                                        {
+│ -                                            vis tAMPM,1
+│                                          }
+│                                          spstr strCommand.txt,tTimeAdd.txt,"~",2
+│                                          ref tIcon1
+│                                          ref tIcon2
+│                                      }
+│                                      if(tInstruction.txt=="date")
+│                                      {
+│ @@ -472,15 +439,14 @@
+│                                          covx tTmp.txt,tTime.bco,0,0
+│                                          if(tTime.bco!=screensaver3.bco)
+│                                          {
+│                                              screensaver3.bco=tTime.bco
+│                                              tAMPM.bco=tTime.bco
+│                                              tDate.bco=tTime.bco
+│                                              tMainIcon.bco=tTime.bco
+│ -                                            tMainText.bco=tTime.bco
+│                                              tMainIconAlt.bco=tTime.bco
+│                                              tIcon1.bco=tTime.bco
+│                                              tIcon2.bco=tTime.bco
+│                                              tForecast1.bco=tTime.bco
+│                                              tF1Icon.bco=tTime.bco
+│                                              tTimeAdd.bco=tTime.bco
+│                                          }
+│ @@ -490,14 +456,15 @@
+│                                          covx tTmp.txt,tAMPM.pco,0,0
+│                                          spstr strCommand.txt,tTmp.txt,"~",4
+│                                          covx tTmp.txt,tDate.pco,0,0
+│                                          spstr strCommand.txt,tTmp.txt,"~",5
+│                                          covx tTmp.txt,tMainText.pco,0,0
+│                                          spstr strCommand.txt,tTmp.txt,"~",6
+│                                          covx tTmp.txt,tForecast1.pco,0,0
+│ +                                        spstr strCommand.txt,tTmp.txt,"~",14
+│                                          covx tTmp.txt,t10.bco,0,0
+│                                          spstr strCommand.txt,tTmp.txt,"~",16
+│                                          covx tTmp.txt,tTimeAdd.pco,0,0
+│                                      }
+│                                      if(tInstruction.txt=="notify")
+│                                      {
+│                                          spstr strCommand.txt,tNotifyHead.txt,"~",1

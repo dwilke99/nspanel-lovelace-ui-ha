@@ -1,7 +1,21 @@
 import libs.home_assistant
+from libs.light_temperature import slider_to_kelvin
+from libs.brightness import scheduled_brightness
 import logging
 import time
+from datetime import datetime
 from libs.helper import pos_to_color, scale
+
+def sun_events():
+    """Next sunrise/sunset from Home Assistant's sun.sun, for brightness schedules."""
+    attributes = (libs.home_assistant.get_entity_data("sun.sun") or {}).get("attributes") or {}
+    events = {}
+    for event, attribute in (("sunrise", "next_rising"), ("sunset", "next_setting")):
+        try:
+            events[event] = datetime.fromisoformat(attributes[attribute])
+        except (KeyError, TypeError, ValueError):
+            pass
+    return events
 
 def wait_for_ha_cache():
     mustend = time.time() + 5
@@ -12,41 +26,41 @@ def wait_for_ha_cache():
         logging.warning("Home Assistant entity cache is still empty after waiting 5 seconds")
     time.sleep(1)
 
-def calculate_dim_values(sleepTracking, sleepTrackingZones, sleepBrightness, screenBrightness, sleepOverride, return_involved_entities=False):
+def calculate_dim_values(sleepTracking, sleepTrackingZones, sleepBrightness, screenBrightness, sleepOverride, return_involved_entities=False, timezone="Europe/Berlin", now=None):
     dimmode = 10
     dimValueNormal = 100
     involved_entities = []
 
-    if sleepBrightness:
+    if sleepBrightness is not None:
         if isinstance(sleepBrightness, int):
             dimmode = sleepBrightness
         elif isinstance(sleepBrightness, list):
-            logging.error("list style config for sleepBrightness no longer supported")
+            dimmode = scheduled_brightness(sleepBrightness, timezone, now, sun_events(), default=dimmode)
         #elif sleepBrightness.startswith("ha:"):
         #    time.sleep(1)
         #    dimmode = int(float(libs.home_assistant.get_template(sleepBrightness)[3:]))
         #    involved_entities.extend(libs.home_assistant.get_template_listener_entities(sleepBrightness))
-        elif libs.home_assistant.is_existent(sleepBrightness):
+        elif isinstance(sleepBrightness, str):
             involved_entities.append(sleepBrightness)
             try:
-                dimmode = int(float(libs.home_assistant.get_entity_data(sleepBrightness).get('state', 10)))
-            except (TypeError, ValueError):
+                dimmode = int(float((libs.home_assistant.get_entity_data(sleepBrightness) or {}).get('state', 10)))
+            except (TypeError, ValueError, OverflowError):
                 logging.exception("sleepBrightness entity '%s' has an invalid state value", sleepBrightness)
 
-    if screenBrightness:
+    if screenBrightness is not None:
         if isinstance(screenBrightness, int):
             dimValueNormal = screenBrightness
         elif isinstance(screenBrightness, list):
-            logging.error("list style config for screenBrightness no longer supported")
+            dimValueNormal = scheduled_brightness(screenBrightness, timezone, now, sun_events(), default=dimValueNormal)
         #elif screenBrightness.startswith("ha:"):
         #    time.sleep(1)
         #    dimValueNormal = int(float(libs.home_assistant.get_template(screenBrightness)[3:]))
         #    involved_entities.extend(libs.home_assistant.get_template_listener_entities(screenBrightness))
-        elif libs.home_assistant.is_existent(screenBrightness):
+        elif isinstance(screenBrightness, str):
             involved_entities.append(screenBrightness)
             try:
-                dimValueNormal = int(float(libs.home_assistant.get_entity_data(screenBrightness).get('state', 100)))
-            except (TypeError, ValueError):
+                dimValueNormal = int(float((libs.home_assistant.get_entity_data(screenBrightness) or {}).get('state', 100)))
+            except (TypeError, ValueError, OverflowError):
                 logging.exception("screenBrightness entity '%s' has an invalid state value", screenBrightness)
     # force sleep brightness to zero in case sleepTracking is active
     if sleepTracking:
@@ -58,7 +72,7 @@ def calculate_dim_values(sleepTracking, sleepTrackingZones, sleepBrightness, scr
                 dimmode = 0
 
     # overwrite everything with sleepOverwrite
-    if sleepOverride and isinstance(sleepOverride, dict) and sleepOverride.get("entity") and sleepOverride.get("brightness"):
+    if sleepOverride and isinstance(sleepOverride, dict) and sleepOverride.get("entity") and sleepOverride.get("brightness") is not None:
         entity = sleepOverride.get("entity")
         if libs.home_assistant.is_existent(entity):
             involved_entities.append(entity)
@@ -69,13 +83,13 @@ def calculate_dim_values(sleepTracking, sleepTrackingZones, sleepBrightness, scr
     if return_involved_entities:
         return involved_entities
     else:
-        return dimmode, dimValueNormal
+        return max(0, min(100, dimmode)), max(0, min(100, dimValueNormal))
 
 def handle_buttons(entity_id, btype, value, entity_config=None, action_context=None):
     action_context = action_context or {}
     match btype:
         case 'button':
-            button_press(entity_id, value, action_context=action_context)
+            button_press(entity_id, value, entity_config=entity_config, action_context=action_context)
         case 'OnOff':
             on_off(entity_id, value, action_context=action_context)
         case 'number-set':
@@ -155,15 +169,12 @@ def handle_buttons(entity_id, btype, value, entity_config=None, action_context=N
             }
             call_ha_service(entity_id, "turn_on", service_data=service_data, action_context=action_context)
         case 'colorTempSlider':
-            attr = libs.home_assistant.get_entity_data(entity_id).get('attributes', [])
-            min_mireds = attr.get("min_mireds")
-            max_mireds = attr.get("max_mireds")
-            # scale 0-100 to ha brightness range
-            color_val = int(scale(int(value), (0, 100), (min_mireds, max_mireds)))
-            service_data = {
-                "color_temp": color_val
-            }
-            call_ha_service(entity_id, "turn_on", service_data=service_data, action_context=action_context)
+            data = libs.home_assistant.get_entity_data(entity_id) or {}
+            color_val = slider_to_kelvin(value, data.get('attributes') or {})
+            if color_val is None:
+                logging.warning("Cannot change color temperature for %s: invalid slider value or missing light temperature limits", entity_id)
+                return
+            call_ha_service(entity_id, "turn_on", service_data={"color_temp_kelvin": color_val}, action_context=action_context)
         case 'colorWheel':
             value = value.split('|')
             color = pos_to_color(int(value[0]), int(value[1]), int(value[2]))
@@ -238,14 +249,14 @@ def handle_buttons(entity_id, btype, value, entity_config=None, action_context=N
         case _:
            logging.error("Not implemented: %s", btype)
 
-def call_ha_service(entity_id, service, service_data=None, action_context=None):
+def call_ha_service(entity_id, service, service_data=None, action_context=None, domain=None):
     if service_data is None:
         service_data = {}
     action_context = action_context or {}
-    etype = entity_id.split(".")[0]
     ok = libs.home_assistant.call_service(
-        entity_name=entity_id,
-        domain=etype,
+        # An explicit domain means a service.* button: not a target, its data names one.
+        entity_name=None if domain else entity_id,
+        domain=domain or entity_id.split(".")[0],
         service=service,
         service_data=service_data
     )
@@ -267,12 +278,22 @@ def call_ha_service(entity_id, service, service_data=None, action_context=None):
             service_data,
         )
 
-def button_press(entity_id, value, action_context=None):
+def button_press(entity_id, value, entity_config=None, action_context=None):
     etype = entity_id.split(".")[0]
     match etype:
+        case 'service':
+            # AppDaemon-style service.<domain>.<service> button. Only a configured card entry
+            # (resolved from its iid) may call it, so raw MQTT cannot invoke arbitrary actions.
+            parts = entity_id.split(".")
+            entity_config = entity_config or {}
+            data = entity_config.get("data") or {}
+            if len(parts) != 3 or entity_config.get("entity") != entity_id or not isinstance(data, dict):
+                logging.error("Service button '%s' must be a configured service.<domain>.<service> entity with mapping data", entity_id)
+                return
+            call_ha_service(entity_id, parts[2], service_data=data, action_context=action_context, domain=parts[1])
         case 'scene' | 'script':
             call_ha_service(entity_id, "turn_on", action_context=action_context)
-        case 'light' | 'switch' | 'input_boolean' | 'automation' | 'fan':
+        case 'light' | 'switch' | 'input_boolean' | 'automation' | 'fan' | 'cover':
             call_ha_service(entity_id, "toggle", action_context=action_context)
         case 'lock':
             state = libs.home_assistant.get_entity_data(entity_id).get('state', '')
@@ -292,10 +313,6 @@ def button_press(entity_id, value, action_context=None):
                 call_ha_service(entity_id, "return_to_base", action_context=action_context)
         case _:
             logging.error("buttonpress for entity type %s not implemented", etype)
-
-    #      elif entity_id.startswith('service'):
-    #          apis.ha_api.call_service(entity_id.replace(
-    #              'service.', '', 1).replace('.', '/', 1), **entity_config.data)
 
 def on_off(entity_id, value, action_context=None):
     etype = entity_id.split(".")[0]

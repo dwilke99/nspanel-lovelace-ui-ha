@@ -1,4 +1,7 @@
 import libs.home_assistant
+import libs.panel_cmd
+from libs.light_temperature import temperature_slider
+from libs.sensor_display import format_sensor_value
 import ha_icons
 import ha_colors
 from libs.localization import get_translation
@@ -12,6 +15,7 @@ import time
 import threading
 import datetime
 import json
+import math
 
 DEFAULT_SCREENSAVER_COLOR_MAPPING = {
     "background": 0,
@@ -67,24 +71,38 @@ class HAEntity(panel_cards.Entity):
         return overwrite.get(state, overwrite.get("off", default))
 
     def prerender(self):
-        # pre render templates
-        for p in ["color_overwrite", "icon_overwrite", "value_overwrite"]:
-            val = getattr(self, p)
-            if val and "ha:" in val:
-                libs.home_assistant.cache_template(val)
+        for field in ("color", "icon", "value", "name", "speed", "state_template"):
+            template = self.config.get(field)
+            if isinstance(template, str) and template and (template.startswith("ha:") or
+                    field == "state_template" or
+                    (field == "speed" and ("{{" in template or "{%" in template))):
+                libs.home_assistant.cache_template(template, self.entity_id)
 
     def render(self, cardType=""):
+        # AppDaemon compatibility: a true condition hides the item entirely.
+        condition = self.config.get("state_template")
+        if isinstance(condition, str) and condition:
+            condition = libs.home_assistant.get_template(condition, self.entity_id)
+        if (condition is True
+                or (isinstance(condition, str) and condition.strip().lower() in ("true", "on", "yes", "1"))
+                or (type(condition) in (int, float) and condition != 0)):
+            return ""
 
-        config_icon = self.config.get("icon", None)
-        if config_icon and isinstance(config_icon, str) and config_icon.startswith("ha:"):
-            self.icon_overwrite = libs.home_assistant.get_template(config_icon)
-        elif config_icon and self.etype in ["navigate", "iText"]:
-            self.icon_overwrite = self._resolve_internal_overwrite(config_icon, "mdi:gesture-tap-button")
-        config_color = self.config.get("color", None)
-        if config_color and isinstance(config_color, str) and config_color.startswith("ha:"):
-            self.color_overwrite = json.loads(libs.home_assistant.get_template(config_color)[3:])
-        elif config_color and self.etype in ["navigate", "iText"]:
-            self.color_overwrite = self._resolve_internal_overwrite(config_color)
+        # Resolve from config each time: do not replace the subscribed expression.
+        self.name_overwrite = self.config.get("name")
+        for field in ("name", "icon", "color"):
+            configured = self.config.get(field)
+            if isinstance(configured, str) and configured.startswith("ha:"):
+                resolved = libs.home_assistant.get_template(configured, self.entity_id)
+                # Icon templates render literal text with optional <I>mdi:...</I> tags.
+                # Keep this marker at the renderer boundary, not in the shared cache.
+                if field == "icon" and resolved is not None:
+                    resolved = "ha:" + str(resolved)
+                if field == "name" and resolved is not None:
+                    resolved = str(resolved)
+                setattr(self, field + "_overwrite", resolved)
+            elif field in ("icon", "color") and self.etype in ("navigate", "iText"):
+                setattr(self, field + "_overwrite", self._resolve_internal_overwrite(configured))
 
         if self.etype in ["delete", "navigate", "iText"]:
             out = super().render()
@@ -112,6 +130,10 @@ class HAEntity(panel_cards.Entity):
         if data:
             self.state = data.get("state")
             self.attributes = data.get("attributes", [])
+        elif self.etype == "service" and not status_entity:
+            # A service.* button has no state of its own.
+            self.state = ""
+            self.attributes = {}
         else:
             self.state = "not found"
             self.attributes = []
@@ -126,13 +148,15 @@ class HAEntity(panel_cards.Entity):
 
         # HA Entities
         entity_type_panel = "text"
-        icon_char = ha_icons.get_icon_ha(self.etype, self.state, device_class=self.attributes.get("device_class", None), media_content_type=self.attributes.get("media_content_type", None), overwrite=self.icon_overwrite)
+        # Like AppDaemon, a service.* button looks like its status entity, or like a script.
+        style_type = self.etype
+        if style_type == "service":
+            style_type = status_entity.split(".")[0] if status_entity else "script"
+        icon_char = ha_icons.get_icon_ha(style_type, self.state, device_class=self.attributes.get("device_class", None), media_content_type=self.attributes.get("media_content_type", None), overwrite=self.icon_overwrite)
 
-        color = ha_colors.get_entity_color(self.etype, self.state, self.attributes, self.color_overwrite)
+        color = ha_colors.get_entity_color(style_type, self.state, self.attributes, self.color_overwrite)
 
-        name = self.config.get("name", self.attributes.get("friendly_name", "unknown"))
-        if self.name_overwrite:
-            name = self.name_overwrite
+        name = self.name_overwrite if self.name_overwrite is not None else self.attributes.get("friendly_name", "unknown")
         value = ""
 
         match self.etype:
@@ -162,7 +186,7 @@ class HAEntity(panel_cards.Entity):
                 entity_type_panel = "button"
                 value = get_translation(
                     self.locale, "frontend.ui.card.scene.activate")
-            case 'script':
+            case 'script' | 'service':
                 entity_type_panel = "button"
                 value = get_translation(
                     self.locale, "frontend.ui.card.script.run")
@@ -244,18 +268,19 @@ class HAEntity(panel_cards.Entity):
             case 'sensor':
                 device_class = self.attributes.get("device_class", "")
                 unit_of_measurement = self.attributes.get("unit_of_measurement", "")
-                value = self.state
+                value = format_sensor_value(self.state, libs.home_assistant.sensor_display_precision.get(status_entity or self.entity_id))
                 # limit value to 4 chars on us-p
                 if self.panel.model == "us-p" and cardType == "cardEntities":
-                    value = self.state[:4]
-                    if value[-1] == ".":
+                    value = value[:4]
+                    if value.endswith("."):
                         value = value[:-1]
 
+                # Keep grid values unitless so the TFT retains the font suffix.
+                if cardType in ["cardGrid", "cardGrid2"] and not self.icon_overwrite:
+                    icon_char = value
                 if device_class != "temperature":
                     value = value + " "
                 value = value + unit_of_measurement
-                if cardType in ["cardGrid", "cardGrid2"] and not self.icon_overwrite:
-                    icon_char = value
             case 'binary_sensor':
                 device_class = self.attributes.get("device_class", "")
                 value = get_translation(self.locale, f"backend.component.binary_sensor.state.{device_class}.{self.state}")
@@ -265,35 +290,29 @@ class HAEntity(panel_cards.Entity):
 
                 # settings for forecast
                 forecast_type = None
-                if self.config.get("day"):
+                if self.config.get("day") is not None:
                     forecast_type = "daily"
                     pos = self.config.get("day")
                     datetime_format = "E"
-                if self.config.get("hour"):
+                if self.config.get("hour") is not None:
                     forecast_type = "hourly"
                     pos = self.config.get("hour")
                     datetime_format = "H:mm"
                 if forecast_type:
-                    forecast = libs.home_assistant.execute_script(
-                        entity_name=self.entity_id,
-                        domain='weather',
-                        service="get_forecasts",
-                        service_data={
-                            'type': forecast_type
-                        }
-                    ).get(self.entity_id,{}).get("forecast", [])
+                    forecast = libs.home_assistant.get_forecast(self.entity_id, forecast_type).get(self.entity_id,{}).get("forecast", [])
                     if len(forecast) > pos:
                         forcast_pos = forecast[pos]
                         forcast_condition = forcast_pos.get("condition", "")
                         forcast_date = dp.parse(forcast_pos.get("datetime")).astimezone()
 
                         icon_char = ha_icons.get_icon_ha(self.etype, forcast_condition)
+                        color = ha_colors.get_entity_color(self.etype, forcast_condition, self.attributes, self.color_overwrite)
                         name = babel.dates.format_datetime(forcast_date, datetime_format, locale=self.locale)
 
                         attr = self.config.get("attribute", "temperature")
                         value = str(forcast_pos.get(attr, "not found"))
                     else:
-                        name: "unknown"
+                        name = "unknown"
                 # add units
                 if attr in ["temperature", "apparent_temperature", "templow"]:
                     value += self.config.get("unit", "°C")
@@ -303,8 +322,15 @@ class HAEntity(panel_cards.Entity):
                 name = "unsupported"
 
         if self.value_overwrite and self.value_overwrite.startswith("ha:"):
-            value = libs.home_assistant.get_template(self.value_overwrite)[3:]
+            resolved = libs.home_assistant.get_template(self.value_overwrite, self.entity_id)
+            value = "" if resolved is None else resolved
 
+
+        # Grid icon/value fonts use TFT IDs 0–3, unlike screensaver status fonts.
+        if cardType in ("cardGrid", "cardGrid2"):
+            grid_font = {"small": 0, "medium-icon": 1, "medium": 2, "large": 3}.get(self.config.get("font"))
+            if grid_font is not None:
+                icon_char = f"{icon_char}¬{grid_font}"
 
         return f"~{entity_type_panel}~iid.{self.iid}~{icon_char}~{color}~{name}~{value}"
 
@@ -321,16 +347,37 @@ class HACard(panel_cards.Card):
                 entity = HAEntity(locale, e, panel)
                 self.entities.append(entity)
 
+    def navigation_item(self, slot):
+        if not hasattr(self, "_navigation_items"):
+            self._navigation_items = {}
+        if slot not in self._navigation_items:
+            config = self.config.get(slot)
+            item = None
+            if isinstance(config, dict) and config:
+                config = dict(config)
+                if slot == "navItem1" and self.hidden:
+                    config.setdefault("entity", "navigate.UP")
+                    config.setdefault("icon", "mdi:arrow-up-bold")
+                    config.setdefault("color", [255, 255, 255])
+                if config.get("entity"):
+                    item = HAEntity(self.locale, config, self.panel)
+            self._navigation_items[slot] = item
+        return self._navigation_items[slot]
+
+    def navigation_entities(self):
+        return [item for slot in ("navItem1", "navItem2")
+                if (item := self.navigation_item(slot)) is not None]
+
     def get_iid_entities(self):
-        return [(e.iid, e.entity_id) for e in self.entities]
+        return [(e.iid, e.entity_id) for e in self.entities + self.navigation_entities()]
 
     def get_entities(self):
-        entities = [e.entity_id for e in self.entities]
-        for entity in self.entities:
+        entities = [e.entity_id for e in self.entities + self.navigation_entities()]
+        for entity in self.entities + self.navigation_entities():
             status_entity = entity.config.get("status")
             if status_entity and status_entity not in entities:
                 entities.append(status_entity)
-        return entities
+        return entities + [self.iid]
 
     def gen_nav(self):
         leftBtn = "delete~~~~~"
@@ -352,13 +399,21 @@ class HACard(panel_cards.Card):
                                           }, self.panel
                                           ).render()[1:]
         if self.hidden:
-            leftBtn = panel_cards.Entity(self.locale,
-                                         {
-                                             'entity': f'navigate.UP',
-                                             'icon': 'mdi:arrow-up-bold',
-                                             'color': [255, 255, 255],
-                                         }, self.panel
-                                         ).render()[1:]
+            leftBtn = panel_cards.Entity(self.locale, {
+                'entity': 'navigate.UP', 'icon': 'mdi:arrow-up-bold',
+                'color': [255, 255, 255],
+            }, self.panel).render()[1:]
+        for slot in ("navItem1", "navItem2"):
+            item = self.navigation_item(slot)
+            if item is not None:
+                rendered = item.render()[1:] or "delete~~~~~"
+                # A status entity supplies appearance, not the navigation action.
+                if item.etype == "navigate" and rendered != "delete~~~~~":
+                    rendered = "button~" + rendered.split("~", 1)[1]
+                if slot == "navItem1":
+                    leftBtn = rendered
+                else:
+                    rightBtn = rendered
         result = f"{leftBtn}~{rightBtn}"
         return result
 
@@ -379,9 +434,11 @@ class QRCard(HACard):
         super().__init__(locale, config, panel)
         self.qrcode = config.get("qrCode", "https://www.youtube.com/watch?v=dQw4w9WgXcQ")
     def render(self):
-        if self.qrcode.startswith("ha:"):
-            self.qrcode = libs.home_assistant.get_template(self.qrcode)[3:]
-        result = f"{self.title}~{self.gen_nav()}~{self.qrcode}"
+        qrcode = self.qrcode
+        if qrcode.startswith("ha:"):
+            resolved = libs.home_assistant.get_template(qrcode, self.iid)
+            qrcode = "" if resolved is None else str(resolved)
+        result = f"{self.title}~{self.gen_nav()}~{qrcode}"
         for e in self.entities:
             result += e.render()
         libs.panel_cmd.entityUpd(self.panel.msg_out_queue, self.panel.sendTopic, result)
@@ -394,13 +451,15 @@ class PowerCard(HACard):
         result = f"{self.title}~{self.gen_nav()}"
         for e in self.entities:
             result += e.render()
-            speed = 0
-            # TODO: Implement speed card power
-            #if apis.ha_api.entity_exists(item.entityId):
-            #    entity = apis.ha_api.get_entity(item.entityId)
-            #    speed = str(item.entity_input_config.get("speed", 0))
-            #    if isinstance(speed, str):
-            #        speed = apis.ha_api.render_template(speed)
+            speed_input = e.config.get("speed", 0)
+            if isinstance(speed_input, str) and (speed_input.startswith("ha:") or "{{" in speed_input or "{%" in speed_input):
+                speed_input = libs.home_assistant.get_template(speed_input, e.entity_id)
+            try:
+                numeric = float(speed_input)
+                # The TFT supports signed speeds: negative values reverse flow.
+                speed = int(max(-120, min(120, numeric))) if math.isfinite(numeric) else 0
+            except (TypeError, ValueError, OverflowError):
+                speed = 0
             result += f"~{speed}"
         libs.panel_cmd.entityUpd(self.panel.msg_out_queue, self.panel.sendTopic, result)
 
@@ -650,6 +709,15 @@ class Screensaver(HACard):
         if "statusIcon2" in config:
             self.statusIcon2 = HAEntity(locale, config.get("statusIcon2"), panel)
         self.theme = config.get("theme")
+        self.invalidate()
+
+    def invalidate(self):
+        self._last_payloads = {}
+
+    def _send_changed(self, command, payload):
+        if self._last_payloads.get(command) != payload:
+            command(self.panel.msg_out_queue, self.panel.sendTopic, payload)
+            self._last_payloads[command] = payload
 
     def get_entities(self):
         ent = [e.entity_id for e in self.entities]
@@ -663,11 +731,10 @@ class Screensaver(HACard):
         result = ""
         for e in self.entities:
             result += e.render(cardType=self.type)
-        libs.panel_cmd.weatherUpdate(self.panel.msg_out_queue, self.panel.sendTopic, result[1:])
+        self._send_changed(libs.panel_cmd.weatherUpdate, result[1:])
         if self.type == "screensaver" and self.theme:
-            libs.panel_cmd.screensaverColor(
-                self.panel.msg_out_queue,
-                self.panel.sendTopic,
+            self._send_changed(
+                libs.panel_cmd.screensaverColor,
                 get_screensaver_color_output(self.theme),
             )
 
@@ -675,19 +742,19 @@ class Screensaver(HACard):
         icon1font = ""
         icon2font = ""
         if self.statusIcon1:
-            si1 = self.statusIcon1.render().split('~')
+            si1 = (self.statusIcon1.render() or "~~~~~~").split('~')
             statusUpdateResult += f"{si1[3]}~{si1[4]}"
             icon1font = self.statusIcon1.font
         else:
             statusUpdateResult += "~"
         if self.statusIcon2:
-            si2 = self.statusIcon2.render().split('~')
+            si2 = (self.statusIcon2.render() or "~~~~~~").split('~')
             statusUpdateResult += f"~{si2[3]}~{si2[4]}"
             icon2font = self.statusIcon2.font
         else:
             statusUpdateResult += "~~"
 
-        libs.panel_cmd.statusUpdate(self.panel.msg_out_queue, self.panel.sendTopic, f"{statusUpdateResult}~{icon1font}~{icon2font}")
+        self._send_changed(libs.panel_cmd.statusUpdate, f"{statusUpdateResult}~{icon1font}~{icon2font}")
 
 
 def card_factory(locale, settings, panel):
@@ -796,7 +863,7 @@ def detail_open(locale, detail_type, ha_entity_id, entity_id, msg_out_queue, sen
             color = "disable"
             effect_supported = "disable"
 
-            if "onoff" not in attributes.get("supported_color_modes"):
+            if "onoff" not in (attributes.get("supported_color_modes") or []):
                 brightness = 0
             if state == "on":
                 if "brightness" in attributes and attributes.get("brightness"):
@@ -804,16 +871,12 @@ def detail_open(locale, detail_type, ha_entity_id, entity_id, msg_out_queue, sen
                     brightness = int(scale(attributes.get("brightness"),(0,255),(0,100)))
                 else:
                     brightness = "disable"
-                if "color_temp" in attributes.get("supported_color_modes"):
-                    if "color_temp" in attributes and attributes.get("color_temp"):
-                        # scale ha color temp range to 0-100
-                        color_temp = int(scale(attributes.get("color_temp"), (attributes.get("min_mireds"), attributes.get("max_mireds")),(0,100)))
-                    else:
-                        color_temp = "unknown"
+                if "color_temp" in (attributes.get("supported_color_modes") or []):
+                    color_temp = temperature_slider(attributes)
                 else:
                     color_temp = "disable"
-                list_color_modes = ["xy", "rgb", "rgbw", "hs"]
-                if any(item in list_color_modes for item in attributes.get("supported_color_modes")):
+                list_color_modes = ["xy", "rgb", "rgbw", "rgbww", "hs"]
+                if any(item in list_color_modes for item in (attributes.get("supported_color_modes") or [])):
                     color = "enable"
                 else:
                     color = "disable"

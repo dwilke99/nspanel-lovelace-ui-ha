@@ -9,8 +9,6 @@
 
 If you like this project consider buying me a pizza 🍕 <a href="https://paypal.me/joBr99" target="_blank"><img src="https://img.shields.io/static/v1?logo=paypal&label=&message=donate&color=slategrey"></a>
 
-[![hacs_badge](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/integration)
-![hacs validation](https://github.com/joBr99/nspanel-lovelace-ui/actions/workflows/hacs-validation.yaml/badge.svg)
 [![GitHub Release](https://img.shields.io/github/release/joBr99/nspanel-lovelace-ui.svg)](https://github.com/joBr99/nspanel-lovelace-ui/releases)
 ![Project Maintenance](https://img.shields.io/maintenance/yes/2026.svg)
 [![GitHub Activity](https://img.shields.io/github/commit-activity/y/joBr99/nspanel-lovelace-ui.svg)](https://github.com/joBr99/nspanel-lovelace-ui/commits/main)
@@ -22,7 +20,7 @@ NsPanel Lovelace UI is a Firmware for the nextion screen inside of NSPanel in th
 
 Supported Home Automation Systems:
 
-- [Home Assistant](https://docs.nspanel.pky.eu/prepare_nspanel/) - AppDaemon Backend
+- [Home Assistant](https://docs.nspanel.pky.eu/prepare_nspanel/) - Home Assistant add-on with web editor
 - [ioBroker](https://docs.nspanel.pky.eu/prepare_nspanel_ioBroker/) - 3rd-party Typescript Backend maintained by @britzelpuf and @Armilar
 
 NsPanel needs to be flashed with Tasmota (or through a 3rd-party Component with ESPHome)
@@ -45,7 +43,7 @@ NsPanel needs to be flashed with Tasmota (or through a 3rd-party Component with 
 - **Everything is dynamically configurable by a yaml config, no need to code or touch Nextion Editor**
 
 It works with [Tasmota](https://tasmota.github.io/docs/) and MQTT. 
-To control the panel and update it with content from HomeAssistant, there is an [AppDaemon](https://github.com/AppDaemon/appdaemon) App.
+The Home Assistant add-on controls the panel and updates its content. Configure it with the web editor or `panels.yaml`; existing AppDaemon configurations can be imported. See the [setup guide](docs/prepare_ha.md) and [migration guide](docs/config-migration-standalone.md).
 
 See the following picture to get an idea of the look of this firmware for NSPanel.
 
@@ -54,6 +52,10 @@ See the following picture to get an idea of the look of this firmware for NSPane
 Some (not all) screenshots from the US Portrait Version:
 
 ![screens-us-p](docs/img/screens-us-p.png)
+
+## Home Assistant add-on editor
+
+The Home Assistant add-on includes a web interface for editing panels, cards, entities, and screensavers. Import existing add-on or AppDaemon YAML, review migration warnings, then save and apply. See the [add-on instructions](nspanel-lovelace-ui/DOCS.md).
 
 ## Documentation
 
