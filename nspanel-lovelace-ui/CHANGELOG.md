@@ -1,3 +1,14 @@
+## 4.8.14-fork.1
+
+Fork for the ioBroker display firmware 61 (5.1.1).
+
+- Closing a popup returns to the card it was opened from. Firmware 61 reports the popup's name with `bExit`, which used to jump back to the previous card.
+- Choosing a light effect no longer crashes the panel thread. Entity ids are resolved on all cards, and a configured `effectList` no longer needs the light's state.
+- `popupInSel` pages through its list itself and reports `bModeNext`. The backend no longer answers that report, which made the popup ask again in a loop.
+- Shuffle on the media card calls `media_player.shuffle_set` instead of the missing `set_value`.
+- Thermostat buttons follow the ioBroker script: every mode button is sent as set and inactive modes are grey. Thermostats with a `boost` preset get A/M icons for auto and manual plus a boost button that toggles the preset.
+- The add-on repository and app name point to the fork, and Home Assistant builds the app locally.
+
 ## 4.8.14
 
 - Support `navItem1`/`navItem2` on main cards, including status-driven icons and colors, while retaining automatic navigation for unconfigured corners (#1489).

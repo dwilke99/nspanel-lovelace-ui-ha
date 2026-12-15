@@ -142,11 +142,12 @@ def handle_buttons(entity_id, btype, value, entity_config=None, action_context=N
             else:
                 call_ha_service(entity_id, "turn_off", action_context=action_context)
         case 'media-shuffle':
-            suffle = libs.home_assistant.get_entity_data(entity_id).get('attributes', []).get('shuffle')
+            data = libs.home_assistant.get_entity_data(entity_id) or {}
+            shuffle = (data.get('attributes') or {}).get('shuffle')
             service_data = {
-                "shuffle": not suffle
+                "shuffle": not shuffle
             }
-            call_ha_service(entity_id, "set_value", service_data=service_data, action_context=action_context)
+            call_ha_service(entity_id, "shuffle_set", service_data=service_data, action_context=action_context)
         case 'volumeSlider':
             pos = int(value)
             # HA wants to have this value between 0 and 1 as float
@@ -219,7 +220,10 @@ def handle_buttons(entity_id, btype, value, entity_config=None, action_context=N
                 }
                 call_ha_service(entity_id, "select_source", service_data=service_data, action_context=action_context)
         case 'mode-light':
-            options = entity_config.get("effectList", libs.home_assistant.get_entity_data(entity_id).get('attributes', []).get("effect_list", []))
+            options = (entity_config or {}).get("effectList")
+            if options is None:
+                data = libs.home_assistant.get_entity_data(entity_id) or {}
+                options = (data.get('attributes') or {}).get("effect_list", [])
             if options:
                 option = options[int(value)]
                 service_data = {
@@ -242,6 +246,17 @@ def handle_buttons(entity_id, btype, value, entity_config=None, action_context=N
             }
             call_ha_service(entity_id, "set_temperature", service_data=service_data, action_context=action_context)
         case 'hvac_action':
+            if value == "boost":
+                # Boost button of thermostats with a boost preset: toggle it.
+                attributes = (libs.home_assistant.get_entity_data(entity_id) or {}).get('attributes') or {}
+                preset = "boost"
+                if attributes.get("preset_mode") == "boost":
+                    modes = attributes.get("preset_modes") or []
+                    preset = "none" if "none" in modes else next((m for m in modes if m != "boost"), None)
+                    if preset is None:
+                        return
+                call_ha_service(entity_id, "set_preset_mode", service_data={"preset_mode": preset}, action_context=action_context)
+                return
             service_data = {
                 "hvac_mode": value
             }

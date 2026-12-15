@@ -500,6 +500,10 @@ class MediaCard(HACard):
         result = f"{self.title}~{self.gen_nav()}~{main_entity.entity_id}~{title}~~{author}~~{volume}~{iconplaypause}~{onoffbutton}~{shuffleBtn}{media_icon}{button_str}"
         libs.panel_cmd.entityUpd(self.panel.msg_out_queue, self.panel.sendTopic, result)
 
+# rgb565 colours of the ioBroker script for thermostat buttons
+THERMO_INACTIVE_COLOR = 33840  # grey
+THERMO_BOOST_COLOR = rgb_dec565([253, 216, 53])  # yellow, "On" in the ioBroker script
+
 class ClimateCard(HACard):
     def __init__(self, locale, config, panel):
         super().__init__(locale, config, panel)
@@ -539,6 +543,8 @@ class ClimateCard(HACard):
         state_value += get_translation(self.locale, f"backend.component.climate.state._.{main_entity.state}")
         if hvac_action != "":
             state_value += ")"
+        if main_entity.attributes.get("preset_mode") == "boost":
+            state_value += " " + get_translation(self.locale, "frontend.state_attributes.climate.preset_mode.boost")
 
         min_temp     = int(main_entity.attributes.get("min_temp", 0)*10)
         max_temp     = int(main_entity.attributes.get("max_temp", 0)*10)
@@ -554,8 +560,16 @@ class ClimateCard(HACard):
         hvac_modes = main_entity.attributes.get("hvac_modes", [])
         if main_entity.config.get("supported_modes"):
             hvac_modes = main_entity.config.get("supported_modes")
+        preset_modes = main_entity.attributes.get("preset_modes") or []
+        preset_mode = main_entity.attributes.get("preset_mode")
+        # Thermostats with a boost preset (e.g. Homematic) get the button set of the
+        # ioBroker script: A = automatic, M = manual, boost as its own button.
+        boost_thermostat = "boost" in preset_modes
+        homematic_icons = {"auto": "alpha-a-circle", "heat": "alpha-m-circle"}
         for mode in hvac_modes:
             icon_id = ha_icons.get_icon_ha("climate", mode)
+            if boost_thermostat and mode in homematic_icons:
+                icon_id = get_icon_char(homematic_icons[mode])
             color_on = 64512
             if mode in ["auto", "heat_cool"]:
                 color_on = 1024
@@ -569,11 +583,15 @@ class ClimateCard(HACard):
                 color_on = 60897
             if mode == "fan_only":
                 color_on = 35921
-            state = 0
-            if(mode == main_entity.state):
-                state = 1
+            # Firmware 61 shows every mode button as set and tells them apart by
+            # colour only, like the ioBroker script: inactive modes are grey.
+            if mode != main_entity.state:
+                color_on = THERMO_INACTIVE_COLOR
+            icon_res_list.append(f"~{icon_id}~{color_on}~1~{mode}")
 
-            icon_res_list.append(f"~{icon_id}~{color_on}~{state}~{mode}")
+        if boost_thermostat:
+            boost_color = THERMO_BOOST_COLOR if preset_mode == "boost" else THERMO_INACTIVE_COLOR
+            icon_res_list.append(f"~{get_icon_char('fast-forward-60')}~{boost_color}~1~boost")
 
         icon_res = "".join(icon_res_list)
 

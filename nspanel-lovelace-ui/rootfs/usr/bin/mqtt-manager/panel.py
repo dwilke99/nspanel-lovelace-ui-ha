@@ -153,6 +153,18 @@ class LovelaceUIPanel:
         if iid in self.hidden_cards:
             return self.hidden_cards[iid]
 
+    def find_entity(self, iid):
+        """Entity of the current card with this iid, else of any other card."""
+        others = list(getattr(self, "cards", {}).values()) + list(getattr(self, "hidden_cards", {}).values())
+        cards = [self.current_card] + [c for c in others if c is not self.current_card]
+        for card in cards:
+            if card is None or not hasattr(card, "navigation_entities"):
+                continue
+            for e in card.entities + card.navigation_entities():
+                if e.iid == iid:
+                    return e
+        return None
+
     def ha_event_callback(self, entity_id):
         if self.updater.active:
             return
@@ -299,6 +311,11 @@ class LovelaceUIPanel:
                     "value": value,
                 }
                 if btype == "bExit":
+                    # Firmware 61: closing a popup sends bExit with the popup's name.
+                    # Stay on the card the popup was opened from.
+                    if entity_id.startswith("popup"):
+                        self.render_current_page(switchPages=True)
+                        return
                     if entity_id in ["screensaver", "screensaver2", "screensaver3"] and self.settings.get("screensaver").get("doubleTapToUnlock") and value == "1":
                         return
 
@@ -316,11 +333,12 @@ class LovelaceUIPanel:
 
                 # replace iid with real entity id
                 if entity_id.startswith("iid."):
-                    iid = entity_id.split(".")[1]
-                    for e in self.current_card.entities + self.current_card.navigation_entities():
-                        if e.iid == iid:
-                            entity_id = e.entity_id
-                            entity_config = e.config
+                    entity = self.find_entity(entity_id.split(".")[1])
+                    if entity is None:
+                        logging.error("Panel entity %s not found on '%s'", entity_id, self.name)
+                        return
+                    entity_id = entity.entity_id
+                    entity_config = entity.config
 
                 match btype:
                     case 'button':
@@ -372,16 +390,19 @@ class LovelaceUIPanel:
                 if len(msg) < 4:
                     logging.error("Malformed pageOpenDetail payload on '%s': %s", self.name, msg)
                     return
+                # Firmware 61: popupInSel pages through its list on its own and reports
+                # the page with bModeNext. Answering it makes the popup ask again, endlessly.
+                if len(msg) > 4 and msg[4] == "bModeNext":
+                    return
                 entity_id = msg[3]
                 effectList = None
                 # replace iid with real entity id
                 if entity_id.startswith("iid."):
-                    iid = entity_id.split(".")[1]
-                    for e in self.current_card.entities + self.current_card.navigation_entities():
-                        if e.iid == iid:
-                            entity_id = e.entity_id
-                            if entity_id.startswith("light"):
-                                effectList = e.config.get("effectList")
+                    entity = self.find_entity(entity_id.split(".")[1])
+                    if entity is not None:
+                        entity_id = entity.entity_id
+                        if entity_id.startswith("light"):
+                            effectList = entity.config.get("effectList")
                 self._active_detail = (msg[2], entity_id, msg[3], effectList)
                 self._last_detail_payload = None
                 self._render_detail(force=True)
