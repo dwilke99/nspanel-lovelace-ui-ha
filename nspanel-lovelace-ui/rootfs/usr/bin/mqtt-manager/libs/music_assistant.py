@@ -16,6 +16,9 @@ LISTS = ("playlists", "favorites", "speakers")
 SHORTCUTS = 3
 SHORTCUT_ICONS = {"playlist": "playlist-music", "radio": "radio", "podcast": "podcast",
                   "album": "album", "artist": "account-music", "track": "music-note"}
+# Fork: three distinct colours that go with the light blue of the other buttons
+# (teal, amber, rose); a shortcut can set its own with color: [r, g, b].
+SHORTCUT_COLORS = ([38, 166, 154], [255, 183, 77], [240, 98, 146])
 FAVORITE_TYPES = ("playlist", "album", "artist", "radio", "track")
 CACHE_SECONDS = 300
 RETRY_SECONDS = 30
@@ -37,12 +40,16 @@ def register_card(entity_id, config):
 def shortcuts(entity_id):
     """Configured shortcuts of the media card, at most three."""
     result = []
-    for item in (_cards.get(entity_id, {}).get("shortcuts") or [])[:SHORTCUTS]:
+    for number, item in enumerate((_cards.get(entity_id, {}).get("shortcuts") or [])[:SHORTCUTS]):
         if isinstance(item, dict) and item.get("media"):
             media_type = item.get("type", "playlist")
+            color = item.get("color")
+            if not (isinstance(color, list) and len(color) == 3):
+                color = SHORTCUT_COLORS[number % len(SHORTCUT_COLORS)]
             result.append({"name": clean_name(item.get("name") or item["media"])[:10],
                            "media": str(item["media"]), "type": media_type,
-                           "icon": item.get("icon") or SHORTCUT_ICONS.get(media_type, "play-circle")})
+                           "icon": item.get("icon") or SHORTCUT_ICONS.get(media_type, "play-circle"),
+                           "color": color})
     return result
 
 

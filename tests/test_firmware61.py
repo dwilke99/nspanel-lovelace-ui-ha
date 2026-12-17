@@ -4,6 +4,7 @@ from unittest.mock import Mock, patch
 
 from test_appdaemon_compat import ha_cards, ha_control, load_panel
 from libs.icon_mapping import get_icon_char
+from libs.helper import rgb_dec565
 
 HA = ha_cards.libs.home_assistant
 
@@ -255,6 +256,33 @@ class MusicAssistantListTests(unittest.TestCase):
             self.panel.customrecv_event_callback(f'event,buttonPress2,iid.{iid}?shortcut1,button')
         call.assert_called_once_with('media_player.bath', 'music_assistant', 'play_media',
                                      {'media_id': 'Radio Bob', 'media_type': 'radio', 'enqueue': 'replace'})
+
+    def test_shortcuts_get_distinct_colours_and_own_colour_wins(self):
+        self.configure(shortcuts=[{'name': '1', 'media': 'Kurzwahl 1'}, {'name': '2', 'media': 'Kurzwahl 2'},
+                                  {'name': '3', 'media': 'Kurzwahl 3', 'color': [255, 0, 0]}])
+        self.card.render()
+        message = self.messages()[-1]
+        iid = self.card.entities[0].iid
+        colours = [message.split(f'iid.{iid}?shortcut{n}~')[1].split('~')[1] for n in (1, 2, 3)]
+        self.assertEqual(colours, [str(rgb_dec565(self.ma.SHORTCUT_COLORS[0])),
+                                   str(rgb_dec565(self.ma.SHORTCUT_COLORS[1])),
+                                   str(rgb_dec565([255, 0, 0]))])
+
+    def test_display_stays_on_while_music_plays(self):
+        timeouts = lambda: [m for m in self.messages() if m.startswith('timeout~')]
+        self.panel.settings['sleepTimeout'] = 20
+        self.panel._sent_sleep_timeout = 20
+        playing = {**MA_PLAYER, 'state': 'playing'}
+        with patch.dict(HA.home_assistant_entity_state_cache, {'media_player.bath': playing}):
+            self.panel.render_current_page(switchPages=True)
+            self.panel.ha_event_callback('media_player.bath')
+        self.assertEqual(timeouts(), ['timeout~0'])
+        self.panel.ha_event_callback('media_player.bath')
+        self.assertEqual(timeouts(), ['timeout~0', 'timeout~20'])
+        self.card.config['stayOnWhilePlaying'] = False
+        with patch.dict(HA.home_assistant_entity_state_cache, {'media_player.bath': playing}):
+            self.panel.ha_event_callback('media_player.bath')
+        self.assertEqual(timeouts(), ['timeout~0', 'timeout~20'])
 
     def test_speaker_groups_join_unjoin_and_switch_leader(self):
         self.configure(speakerGroups=[{'name': 'Nur Dusche', 'players': ['media_player.bath']},

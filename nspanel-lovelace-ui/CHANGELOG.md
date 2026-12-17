@@ -1,3 +1,8 @@
+## 4.8.14-fork.4
+
+- No screensaver while music plays on the media card shown: the backend sends `timeout~0` and restores `sleepTimeout` once playback stops or another card opens, like `alwaysOnDisplay` in the ioBroker script but only while playing. `stayOnWhilePlaying: false` on the card turns it off.
+- Shortcuts get distinct colours (teal, amber, rose) instead of the shared light blue; `color: [r, g, b]` on a shortcut sets its own.
+
 ## 4.8.14-fork.3
 
 - Media card shortcuts: `shortcuts` (up to three entries with `name`, `media` and `type`, e.g. `playlist`, `radio` or `podcast`) become buttons that start the media on the player with `music_assistant.play_media`. `media` may be a name or a Music Assistant URI.

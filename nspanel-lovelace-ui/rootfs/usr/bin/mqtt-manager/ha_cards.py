@@ -470,6 +470,15 @@ class MediaCard(HACard):
         if config.get("entity"):
             libs.music_assistant.register_card(config["entity"], config)
 
+    def keeps_display_on(self):
+        """Fork: no screensaver while the card's player plays (stayOnWhilePlaying, default on)."""
+        if not self.entities or not self.config.get("stayOnWhilePlaying", True):
+            return False
+        main_entity = self.entities[0]
+        player_id = libs.music_assistant.active_player(main_entity.entity_id)
+        data = libs.home_assistant.get_entity_data(player_id) or {}
+        return data.get("state") == "playing"
+
     def get_entities(self):
         entities = super().get_entities()
         if self.entities:
@@ -532,7 +541,7 @@ class MediaCard(HACard):
                                       ("favorites", "playlist-star", "Favoriten" if german else "Favorites")):
                 slots.append(f"~input_sel~{iid}?{kind}~{get_icon_char(icon)}~{color}~{label}~")
             for number, item in enumerate(ma.shortcuts(main_entity.entity_id), start=1):
-                slots.append(f"~button~{iid}?shortcut{number}~{get_icon_char(item['icon'])}~{color}~{item['name']}~")
+                slots.append(f"~button~{iid}?shortcut{number}~{get_icon_char(item['icon'])}~{rgb_dec565(item['color'])}~{item['name']}~")
             media_icon = "".join(slots)
             button_str = button_str if len(slots) + len(self.entities) - 1 <= 6 else ""
         result = f"{self.title}~{self.gen_nav()}~{player_id}~{title}~~{author}~~{volume}~{iconplaypause}~{onoffbutton}~{shuffleBtn}{media_icon}{button_str}"

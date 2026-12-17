@@ -110,6 +110,8 @@ Notes:
 ```
 
   The first player of a group plays and the others are joined to it.
+  Shortcuts take an optional `icon` (e.g. `mdi:numeric-1-circle-outline`) and `color` (`[r, g, b]`); without a colour the three get teal, amber and rose.
+- Fork: while the card's player is playing, the panel does not switch to the screensaver (`stayOnWhilePlaying: false` turns that off). Once playback stops, the normal `sleepTimeout` runs again.
 
 ## `cardThermo`
 

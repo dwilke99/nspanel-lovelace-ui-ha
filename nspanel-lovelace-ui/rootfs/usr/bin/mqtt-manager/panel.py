@@ -16,6 +16,7 @@ class LovelaceUIPanel:
     def __init__(self, name_panel, settings_panel, msg_out_queue, use_ha_api=False):
         self.updater = FirmwareUpdater(settings_panel, msg_out_queue, use_ha_api)
         self._last_dim_command = None
+        self._sent_sleep_timeout = None
         self._active_detail = None
         self._last_detail_payload = None
         self.name = name_panel
@@ -217,6 +218,21 @@ class LovelaceUIPanel:
             libs.panel_cmd.page_type(self.msg_out_queue, self.sendTopic, self.current_card.type)
         if requested or switchPages:
             self.current_card.render()
+        self.update_sleep_timeout()
+
+    def default_sleep_timeout(self):
+        return self.settings.get("sleepTimeout", 20)
+
+    def update_sleep_timeout(self):
+        """Fork: keep the display on while a card asks for it (music playing on a media card)."""
+        sent = getattr(self, "_sent_sleep_timeout", None)
+        if self.updater.active or not self.current_card or sent is None:
+            return
+        keep_on = getattr(self.current_card, "keeps_display_on", None)
+        timeout = 0 if keep_on and keep_on() else self.default_sleep_timeout()
+        if timeout != sent:
+            libs.panel_cmd.timeout(self.msg_out_queue, self.sendTopic, timeout)
+            self._sent_sleep_timeout = timeout
 
     def dimmode(self, only_if_changed=False):
         if self.updater.active:
@@ -287,6 +303,7 @@ class LovelaceUIPanel:
                 if self.current_card.config.get("sleepTimeout"):
                     sleepTimeout = self.current_card.config.get("sleepTimeout")
                 libs.panel_cmd.timeout(self.msg_out_queue, self.sendTopic, sleepTimeout)
+                self._sent_sleep_timeout = sleepTimeout
                 self.dimmode()
 
             if msg[1] == "sleepReached":
