@@ -332,6 +332,7 @@ class LovelaceUIPanel:
                     return
 
                 # replace iid with real entity id
+                suffix = entity_id.partition("?")[2]
                 if entity_id.startswith("iid."):
                     entity = self.find_entity(entity_id.split(".")[1].split("?")[0])
                     if entity is None:
@@ -339,6 +340,9 @@ class LovelaceUIPanel:
                         return
                     entity_id = entity.entity_id
                     entity_config = entity.config
+                    # Fork: Music Assistant buttons of the media card (iid.X?playlists, ?shortcut1, ...)
+                    if suffix and ha_control.handle_music_assistant(entity_id, suffix, btype, value):
+                        return
 
                 match btype:
                     case 'button':

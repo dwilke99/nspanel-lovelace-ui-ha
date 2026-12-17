@@ -467,28 +467,45 @@ class PowerCard(HACard):
 class MediaCard(HACard):
     def __init__(self, locale, config, panel):
         super().__init__(locale, config, panel)
+        if config.get("entity"):
+            libs.music_assistant.register_card(config["entity"], config)
+
+    def get_entities(self):
+        entities = super().get_entities()
+        if self.entities:
+            active = libs.music_assistant.active_player(self.entities[0].entity_id)
+            if active not in entities:
+                entities.append(active)
+        return entities
 
     def render(self):
         main_entity = self.entities[0]
         media_icon = main_entity.render()
         if not self.title:
             self.title = main_entity.attributes.get("friendly_name", "unknown")
-        title = main_entity.attributes.get("media_title", "")
-        author = main_entity.attributes.get("media_artist", "")
-        volume = int(main_entity.attributes.get("volume_level", 0)*100)
-        iconplaypause = get_icon_char("pause") if main_entity.state == "playing" else get_icon_char("play")
+        # Fork: with a speaker group led by another player, show and control that player.
+        player_id = libs.music_assistant.active_player(main_entity.entity_id)
+        player = libs.home_assistant.get_entity_data(player_id) if player_id != main_entity.entity_id else None
+        attributes = (player or {}).get("attributes") or main_entity.attributes
+        state = (player or {}).get("state", main_entity.state)
+        if not player:
+            player_id = main_entity.entity_id
+        title = attributes.get("media_title", "")
+        author = attributes.get("media_artist", "")
+        volume = int((attributes.get("volume_level") or 0)*100)
+        iconplaypause = get_icon_char("pause") if state == "playing" else get_icon_char("play")
         onoffbutton = "disable"
         shuffleBtn = "disable"
 
-        bits = main_entity.attributes.get("supported_features")
+        bits = attributes.get("supported_features") or 0
         if bits & 0b10000000:
-            if main_entity.state == "off":
+            if state == "off":
                 onoffbutton = 1374
             else:
                 onoffbutton = rgb_dec565([255,152,0])
 
         if bits & 0b100000000000000:
-            shuffle = main_entity.attributes.get("shuffle", "")
+            shuffle = attributes.get("shuffle", "")
             if shuffle == False:
                 shuffleBtn = get_icon_char('shuffle-disabled')
             elif shuffle == True:
@@ -498,15 +515,27 @@ class MediaCard(HACard):
         button_str = ""
         for e in self.entities[1:]:
             button_str += e.render()
-        # Fork: playlists and favourites of Music Assistant players, like the ioBroker script
-        if libs.music_assistant.is_player(main_entity.attributes) and self.config.get("musicAssistantLists", True):
+        # Fork: Music Assistant players get speaker groups, playlists, favourites and
+        # shortcuts on the bottom row (six slots), like the ioBroker script.
+        ma = libs.music_assistant
+        if ma.is_player(main_entity.attributes) and self.config.get("musicAssistantLists", True):
+            german = (self.locale or "de").startswith("de")
             color = rgb_dec565([3, 169, 244])
-            for kind, icon, label in (("playlists", "playlist-play", "Playlisten"),
-                                      ("favorites", "playlist-star", "Favoriten")):
-                if self.locale and not self.locale.startswith("de"):
-                    label = kind.capitalize()
-                button_str += f"~input_sel~iid.{main_entity.iid}?{kind}~{get_icon_char(icon)}~{color}~{label}~"
-        result = f"{self.title}~{self.gen_nav()}~{main_entity.entity_id}~{title}~~{author}~~{volume}~{iconplaypause}~{onoffbutton}~{shuffleBtn}{media_icon}{button_str}"
+            iid = f"iid.{main_entity.iid}"
+            slots = []
+            if ma.speaker_groups(main_entity.entity_id):
+                group = ma.current_group(main_entity.entity_id) or ("Lautsprecher" if german else "Speakers")
+                slots.append(f"~input_sel~{iid}?speakers~{get_icon_char('speaker-multiple')}~{color}~{group[:12]}~")
+            else:
+                slots.append(media_icon)
+            for kind, icon, label in (("playlists", "playlist-play", "Playlisten" if german else "Playlists"),
+                                      ("favorites", "playlist-star", "Favoriten" if german else "Favorites")):
+                slots.append(f"~input_sel~{iid}?{kind}~{get_icon_char(icon)}~{color}~{label}~")
+            for number, item in enumerate(ma.shortcuts(main_entity.entity_id), start=1):
+                slots.append(f"~button~{iid}?shortcut{number}~{get_icon_char(item['icon'])}~{color}~{item['name']}~")
+            media_icon = "".join(slots)
+            button_str = button_str if len(slots) + len(self.entities) - 1 <= 6 else ""
+        result = f"{self.title}~{self.gen_nav()}~{player_id}~{title}~~{author}~~{volume}~{iconplaypause}~{onoffbutton}~{shuffleBtn}{media_icon}{button_str}"
         libs.panel_cmd.entityUpd(self.panel.msg_out_queue, self.panel.sendTopic, result)
 
 # rgb565 colours of the ioBroker script for thermostat buttons

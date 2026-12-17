@@ -12,7 +12,10 @@ from threading import RLock
 
 import libs.home_assistant as ha
 
-LISTS = ("playlists", "favorites")
+LISTS = ("playlists", "favorites", "speakers")
+SHORTCUTS = 3
+SHORTCUT_ICONS = {"playlist": "playlist-music", "radio": "radio", "podcast": "podcast",
+                  "album": "album", "artist": "account-music", "track": "music-note"}
 FAVORITE_TYPES = ("playlist", "album", "artist", "radio", "track")
 CACHE_SECONDS = 300
 RETRY_SECONDS = 30
@@ -23,6 +26,52 @@ MAX_LIST_LENGTH = 780
 _lock = RLock()
 _items = {}          # (entity_id, kind) -> (expires, [(label, uri, media_type)])
 _config_entries = {}  # entity_id -> config_entry_id
+_cards = {}          # player entity_id -> media card config (shortcuts, speakerGroups)
+_active = {}         # player entity_id -> leader of the chosen speaker group
+
+
+def register_card(entity_id, config):
+    _cards[entity_id] = config or {}
+
+
+def shortcuts(entity_id):
+    """Configured shortcuts of the media card, at most three."""
+    result = []
+    for item in (_cards.get(entity_id, {}).get("shortcuts") or [])[:SHORTCUTS]:
+        if isinstance(item, dict) and item.get("media"):
+            media_type = item.get("type", "playlist")
+            result.append({"name": clean_name(item.get("name") or item["media"])[:10],
+                           "media": str(item["media"]), "type": media_type,
+                           "icon": item.get("icon") or SHORTCUT_ICONS.get(media_type, "play-circle")})
+    return result
+
+
+def speaker_groups(entity_id):
+    """[(name, players)]: the first player plays, the others are joined to it."""
+    groups = []
+    for item in _cards.get(entity_id, {}).get("speakerGroups") or []:
+        if isinstance(item, dict) and item.get("name"):
+            players = [p for p in item.get("players") or [] if isinstance(p, str)]
+            groups.append((clean_name(item["name"]), players or [entity_id]))
+    return groups
+
+
+def active_player(entity_id):
+    """The player the card controls: the leader of the chosen speaker group."""
+    return _active.get(entity_id, entity_id)
+
+
+def _playing_set(leader):
+    attributes = (ha.get_entity_data(leader) or {}).get("attributes") or {}
+    return {leader} | set(attributes.get("group_members") or [])
+
+
+def current_group(entity_id):
+    playing = _playing_set(active_player(entity_id))
+    for name, players in speaker_groups(entity_id):
+        if players[0] == active_player(entity_id) and set(players) == playing:
+            return name
+    return ""
 
 
 def is_player(attributes):
@@ -98,8 +147,62 @@ def get_items(entity_id, kind):
 
 
 def detail_payload(panel_id, entity_id, kind, icon_color):
+    if kind == "speakers":
+        labels = [name for name, _ in speaker_groups(entity_id)]
+        return f"{panel_id}~~{icon_color}~{kind}~{current_group(entity_id)}~{'?'.join(labels)}~"
     labels = [label for label, _, _ in get_items(entity_id, kind)]
     return f"{panel_id}~~{icon_color}~{kind}~~{'?'.join(labels)}~"
+
+
+def handle(entity_id, suffix, btype, value):
+    """Panel events for ids with a ?suffix. True when handled here."""
+    if suffix.startswith("shortcut") and btype == "button":
+        try:
+            item = shortcuts(entity_id)[int(suffix[len("shortcut"):]) - 1]
+        except (ValueError, IndexError):
+            logging.error("Shortcut %s not configured for %s", suffix, entity_id)
+            return True
+        data = {"media_id": item["media"], "media_type": item["type"], "enqueue": "replace"}
+        if not ha.call_service(entity_id, "music_assistant", "play_media", data):
+            logging.error("Music Assistant shortcut %s failed on %s", item["media"], entity_id)
+        return True
+    if suffix == "speakers" and btype == "mode-speakers":
+        set_group(entity_id, value)
+        return True
+    if suffix in ("playlists", "favorites") and btype == f"mode-{suffix}":
+        play(entity_id, suffix, value)
+        return True
+    return False
+
+
+def set_group(entity_id, value):
+    try:
+        name, players = speaker_groups(entity_id)[int(value)]
+    except (TypeError, ValueError, IndexError):
+        logging.error("No speaker group %s for %s", value, entity_id)
+        return
+    old_leader = active_player(entity_id)
+    old_group = _playing_set(old_leader)
+    leader, members = players[0], players[1:]
+    if leader == old_leader:
+        stale = old_group - set(players)
+    else:
+        # New leader: dissolve the old group and move the queue over.
+        stale = old_group - {old_leader}
+    for member in sorted(stale):
+        ha.call_service(member, "media_player", "unjoin", {})
+    if leader != old_leader:
+        state = (ha.get_entity_data(old_leader) or {}).get("state")
+        if state in ("playing", "paused"):
+            ha.call_service(leader, "music_assistant", "transfer_queue",
+                            {"source_player": old_leader, "auto_play": state == "playing"})
+    if members:
+        ha.call_service(leader, "media_player", "join", {"group_members": members})
+    if leader == entity_id:
+        _active.pop(entity_id, None)
+    else:
+        _active[entity_id] = leader
+    logging.info("Speaker group of %s set to '%s' (%s)", entity_id, name, ", ".join(players))
 
 
 def play(entity_id, kind, value):

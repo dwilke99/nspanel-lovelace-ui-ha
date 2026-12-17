@@ -1,3 +1,9 @@
+## 4.8.14-fork.3
+
+- Media card shortcuts: `shortcuts` (up to three entries with `name`, `media` and `type`, e.g. `playlist`, `radio` or `podcast`) become buttons that start the media on the player with `music_assistant.play_media`. `media` may be a name or a Music Assistant URI.
+- Speaker groups: `speakerGroups` (entries with `name` and `players`) replace the source button with a list. The first player of a group plays and the others are joined to it; a group led by another player gets the queue moved over, and the card then shows and controls that player.
+- The bottom row of a Music Assistant media card: speakers, playlists, favourites, shortcuts 1 to 3.
+
 ## 4.8.14-fork.2
 
 - Media cards of Music Assistant players get two buttons, playlists and favourites, like the ioBroker script. Each opens `popupInSel` with the player's library (`music_assistant.get_library`, cached for five minutes); a choice starts it with `music_assistant.play_media`. Favourites cover playlists, albums, artists, radio stations and tracks marked as favourite in Music Assistant. Turn the buttons off with `musicAssistantLists: false` on the card.

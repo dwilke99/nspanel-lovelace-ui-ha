@@ -94,6 +94,22 @@ Notes:
 - Set `entity` to the main media entity; the editor requires it for media, thermostat, and alarm cards.
 - Additional `entities` are rendered as action buttons on the bottom row.
 - Fork: for a Music Assistant player the card adds two buttons, playlists and favourites, that open a list of the player's library and start the chosen entry. `musicAssistantLists: false` hides them. The bottom row holds six buttons in all.
+- Fork: `shortcuts` and `speakerGroups` fill the rest of that row for Music Assistant players:
+
+```yaml
+- type: cardMedia
+  title: Musik Bad
+  entity: media_player.bath
+  shortcuts:
+    - {name: Bad, media: Bad, type: playlist}
+    - {name: Radio, media: Radio Bob, type: radio}
+    - {name: Podcast, media: Lage der Nation, type: podcast}
+  speakerGroups:
+    - {name: Nur Dusche, players: [media_player.bath]}
+    - {name: Bad zusammen, players: [media_player.bath, media_player.tub]}
+```
+
+  The first player of a group plays and the others are joined to it.
 
 ## `cardThermo`
 

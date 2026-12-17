@@ -157,6 +157,8 @@ class MusicAssistantListTests(unittest.TestCase):
     def setUp(self):
         ma = self.ma = ha_cards.libs.music_assistant
         ma._items.clear()
+        ma._cards.clear()
+        ma._active.clear()
         ma._config_entries.clear()
         self.cache = patch.dict(HA.home_assistant_entity_state_cache, {'media_player.bath': MA_PLAYER}, clear=True)
         self.cache.start()
@@ -224,6 +226,64 @@ class MusicAssistantListTests(unittest.TestCase):
             items = self.ma.get_items('media_player.bath', 'playlists')
         self.assertLessEqual(sum(len(label) + 1 for label, _, _ in items), self.ma.MAX_LIST_LENGTH)
         self.assertTrue(all(len(label) <= self.ma.MAX_NAME for label, _, _ in items))
+
+
+    def configure(self, **config):
+        self.card.config.update(config)
+        self.ma.register_card('media_player.bath', self.card.config)
+
+    def test_full_bottom_row_with_groups_and_shortcuts(self):
+        self.configure(speakerGroups=[{'name': 'Nur Dusche', 'players': ['media_player.bath']},
+                                      {'name': 'Bad zusammen', 'players': ['media_player.bath', 'media_player.tub']}],
+                       shortcuts=[{'name': 'Bad', 'media': 'Bad'},
+                                  {'name': 'Radio Bob', 'media': 'Radio Bob', 'type': 'radio'},
+                                  {'name': 'Podcast', 'media': 'Lage der Nation', 'type': 'podcast'}])
+        self.card.render()
+        fields = self.messages()[-1].split('~')
+        slots = [fields[i:i + 6] for i in range(len(fields)) if fields[i] in ('input_sel', 'button', 'media_pl')
+                 and i > 20]
+        self.assertEqual([s[1].split('?')[1] for s in slots],
+                         ['speakers', 'playlists', 'favorites', 'shortcut1', 'shortcut2', 'shortcut3'])
+        self.assertEqual(slots[0][4], 'Nur Dusche')
+        self.assertEqual(slots[4][2], get_icon_char('radio'))
+        self.assertLess(len(self.messages()[-1]), 600)
+
+    def test_shortcut_plays_configured_media(self):
+        self.configure(shortcuts=[{'name': 'Radio', 'media': 'Radio Bob', 'type': 'radio'}])
+        iid = self.card.entities[0].iid
+        with patch.object(HA, 'call_service', return_value=True) as call:
+            self.panel.customrecv_event_callback(f'event,buttonPress2,iid.{iid}?shortcut1,button')
+        call.assert_called_once_with('media_player.bath', 'music_assistant', 'play_media',
+                                     {'media_id': 'Radio Bob', 'media_type': 'radio', 'enqueue': 'replace'})
+
+    def test_speaker_groups_join_unjoin_and_switch_leader(self):
+        self.configure(speakerGroups=[{'name': 'Nur Dusche', 'players': ['media_player.bath']},
+                                      {'name': 'Nur Wanne', 'players': ['media_player.tub']},
+                                      {'name': 'Alle', 'players': ['media_player.bath', 'media_player.tub',
+                                                                   'media_player.hall']}])
+        iid = self.card.entities[0].iid
+        tub = {'entity_id': 'media_player.tub', 'state': 'idle',
+               'attributes': {'media_title': 'Tub song', 'volume_level': 0.5, 'supported_features': 0}}
+        joined = {**MA_PLAYER, 'state': 'playing',
+                  'attributes': {**MA_PLAYER['attributes'], 'group_members': ['media_player.bath', 'media_player.tub']}}
+        with patch.dict(HA.home_assistant_entity_state_cache, {'media_player.bath': joined, 'media_player.tub': tub}):
+            self.panel.customrecv_event_callback(f'event,pageOpenDetail,popupInSel,iid.{iid}?speakers')
+            self.assertTrue(self.messages()[-1].endswith('~speakers~~Nur Dusche?Nur Wanne?Alle~'))
+            with patch.object(HA, 'call_service', return_value=True) as call:
+                self.panel.customrecv_event_callback(f'event,buttonPress2,iid.{iid}?speakers,mode-speakers,2')
+            call.assert_called_once_with('media_player.bath', 'media_player', 'join',
+                                         {'group_members': ['media_player.tub', 'media_player.hall']})
+            with patch.object(HA, 'call_service', return_value=True) as call:
+                self.panel.customrecv_event_callback(f'event,buttonPress2,iid.{iid}?speakers,mode-speakers,1')
+            self.assertEqual([c.args for c in call.call_args_list], [
+                ('media_player.tub', 'media_player', 'unjoin', {}),
+                ('media_player.tub', 'music_assistant', 'transfer_queue',
+                 {'source_player': 'media_player.bath', 'auto_play': True})])
+            # The card now shows and controls the tub player.
+            self.card.render()
+            fields = self.messages()[-1].split('~')
+            self.assertEqual(fields[14:16], ['media_player.tub', 'Tub song'])
+            self.assertIn('media_player.tub', self.card.get_entities())
 
 
 if __name__ == '__main__':

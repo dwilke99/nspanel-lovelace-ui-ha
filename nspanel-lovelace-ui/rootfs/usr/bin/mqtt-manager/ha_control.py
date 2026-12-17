@@ -86,6 +86,10 @@ def calculate_dim_values(sleepTracking, sleepTrackingZones, sleepBrightness, scr
     else:
         return max(0, min(100, dimmode)), max(0, min(100, dimValueNormal))
 
+def handle_music_assistant(entity_id, suffix, btype, value):
+    """Fork: buttons of Music Assistant players on the media card."""
+    return libs.music_assistant.handle(entity_id, suffix, btype, value)
+
 def handle_buttons(entity_id, btype, value, entity_config=None, action_context=None):
     action_context = action_context or {}
     match btype:
@@ -231,8 +235,6 @@ def handle_buttons(entity_id, btype, value, entity_config=None, action_context=N
                     "effect": option
                 }
                 call_ha_service(entity_id, "turn_on", service_data=service_data, action_context=action_context)
-        case 'mode-playlists' | 'mode-favorites':
-            libs.music_assistant.play(entity_id, btype[len('mode-'):], value)
         case 'tempUpd':
             temp = int(value)/10
             service_data = {
