@@ -953,6 +953,9 @@ def detail_open(locale, detail_type, ha_entity_id, entity_id, msg_out_queue, sen
                     color = "disable"
                 if "effect_list" in attributes:
                     effect_supported = "enable"
+            # Fork: effectList: [] on the entity hides the effect button.
+            if options_list is not None and not options_list:
+                effect_supported = "disable"
             color_translation      = "Color"
             brightness_translation = get_translation(locale, "frontend.ui.card.light.brightness")
             color_temp_translation = get_translation(locale, "frontend.ui.card.light.color_temperature")

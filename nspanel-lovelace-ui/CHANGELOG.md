@@ -1,3 +1,7 @@
+## 4.8.14-fork.7
+
+- `effectList: []` on a light hides the effect button in the light popup, for lights whose effect list Home Assistant reports but that have no useful effects.
+
 ## 4.8.14-fork.6
 
 - Light effects: an `effectList` entry may be `{name, service, data}` instead of a plain effect name. Choosing it calls that action for the light, e.g. `aqara_advanced_lighting.set_dynamic_effect` with an Aqara preset.

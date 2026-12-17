@@ -124,7 +124,7 @@ An `effectList` on a light entity may mix plain effect names with entries that c
     - {name: Aus, service: aqara_advanced_lighting.stop_effect}
 ```
 
-The light's `entity_id` is added to `data`.
+The light's `entity_id` is added to `data`. `effectList: []` hides the effect button.
 
 ## `cardThermo`
 

@@ -73,6 +73,16 @@ class Firmware61PanelTests(unittest.TestCase):
                                      service_data={'entity_id': 'light.ring', 'preset': 't1m_party',
                                                    'turn_on': True})
 
+    def test_empty_effect_list_hides_effect_button(self):
+        iid = self.lights.entities[0].iid
+        on = {**LIGHT, 'state': 'on', 'attributes': {**LIGHT['attributes'], 'brightness': 100}}
+        with patch.dict(HA.home_assistant_entity_state_cache, {'light.ring': on}):
+            self.panel.customrecv_event_callback(f'event,pageOpenDetail,popupLight,iid.{iid}')
+            self.assertTrue(self.messages()[-1].endswith('~enable'))
+            self.lights.entities[0].config['effectList'] = []
+            self.panel.customrecv_event_callback(f'event,pageOpenDetail,popupLight,iid.{iid}')
+            self.assertTrue(self.messages()[-1].endswith('~disable'))
+
     def test_unknown_iid_is_logged_not_raised(self):
         with patch.object(HA, 'call_service', return_value=True) as call, self.assertLogs(level='ERROR'):
             self.panel.customrecv_event_callback('event,buttonPress2,iid.missing,mode-light,0')
