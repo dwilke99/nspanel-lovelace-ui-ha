@@ -1,3 +1,7 @@
+## 4.8.14-fork.5
+
+- The play/pause button of the media card follows the player again. Firmware 61 does not redraw it on an update of the open page, so the backend reloads the page (`pageType~cardMedia`) when the icon changes, as the ioBroker script does.
+
 ## 4.8.14-fork.4
 
 - No screensaver while music plays on the media card shown: the backend sends `timeout~0` and restores `sleepTimeout` once playback stops or another card opens, like `alwaysOnDisplay` in the ioBroker script but only while playing. `stayOnWhilePlaying: false` on the card turns it off.

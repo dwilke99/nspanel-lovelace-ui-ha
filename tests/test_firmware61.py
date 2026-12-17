@@ -268,6 +268,15 @@ class MusicAssistantListTests(unittest.TestCase):
                                    str(rgb_dec565(self.ma.SHORTCUT_COLORS[1])),
                                    str(rgb_dec565([255, 0, 0]))])
 
+    def test_play_pause_change_reloads_the_page(self):
+        self.card.render()
+        self.card.render()
+        self.assertNotIn('pageType~cardMedia', self.messages())
+        with patch.dict(HA.home_assistant_entity_state_cache, {'media_player.bath': {**MA_PLAYER, 'state': 'playing'}}):
+            self.card.render()
+        self.assertEqual(self.messages()[-2], 'pageType~cardMedia')
+        self.assertIn(get_icon_char('pause'), self.messages()[-1])
+
     def test_display_stays_on_while_music_plays(self):
         timeouts = lambda: [m for m in self.messages() if m.startswith('timeout~')]
         self.panel.settings['sleepTimeout'] = 20

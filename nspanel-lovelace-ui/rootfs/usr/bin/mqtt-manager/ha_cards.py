@@ -545,6 +545,12 @@ class MediaCard(HACard):
             media_icon = "".join(slots)
             button_str = button_str if len(slots) + len(self.entities) - 1 <= 6 else ""
         result = f"{self.title}~{self.gen_nav()}~{player_id}~{title}~~{author}~~{volume}~{iconplaypause}~{onoffbutton}~{shuffleBtn}{media_icon}{button_str}"
+        # Fork: firmware 61 does not redraw the play/pause button on an update of the open
+        # page. Reload the page when it changes, as the ioBroker script does (GeneratePage).
+        last_icon = getattr(self, "_last_playpause", None)
+        self._last_playpause = iconplaypause
+        if last_icon is not None and last_icon != iconplaypause:
+            libs.panel_cmd.page_type(self.panel.msg_out_queue, self.panel.sendTopic, self.type)
         libs.panel_cmd.entityUpd(self.panel.msg_out_queue, self.panel.sendTopic, result)
 
 # rgb565 colours of the ioBroker script for thermostat buttons
