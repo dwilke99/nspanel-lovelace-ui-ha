@@ -58,6 +58,21 @@ class Firmware61PanelTests(unittest.TestCase):
         call.assert_called_once_with(entity_name='light.ring', domain='light', service='turn_on',
                                      service_data={'effect': 'Rainbow'})
 
+    def test_effect_entry_with_own_action(self):
+        self.lights.entities[0].config['effectList'] = [
+            'Rainbow', {'name': 'Party', 'service': 'aqara_advanced_lighting.set_dynamic_effect',
+                        'data': {'preset': 't1m_party', 'turn_on': True}}]
+        iid = self.lights.entities[0].iid
+        self.panel.customrecv_event_callback(f'event,pageOpenDetail,popupInSel,iid.{iid}')
+        self.assertTrue(self.messages()[-1].endswith('~Rainbow?Party~'))
+        with patch.object(HA, 'call_service', return_value=True) as call:
+            self.panel.customrecv_event_callback('event,buttonPress2,popupInSel,bExit')
+            self.panel.customrecv_event_callback(f'event,buttonPress2,iid.{iid},mode-light,1')
+        call.assert_called_once_with(entity_name=None, domain='aqara_advanced_lighting',
+                                     service='set_dynamic_effect',
+                                     service_data={'entity_id': 'light.ring', 'preset': 't1m_party',
+                                                   'turn_on': True})
+
     def test_unknown_iid_is_logged_not_raised(self):
         with patch.object(HA, 'call_service', return_value=True) as call, self.assertLogs(level='ERROR'):
             self.panel.customrecv_event_callback('event,buttonPress2,iid.missing,mode-light,0')

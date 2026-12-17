@@ -1020,7 +1020,7 @@ def detail_open(locale, detail_type, ha_entity_id, entity_id, msg_out_queue, sen
                 options = attributes.get("options", [])
             elif hatype == "light":
                 if options_list is not None:
-                    options = options_list
+                    options = [str(o.get("name", "")) if isinstance(o, dict) else str(o) for o in options_list]
                 else:
                     options = attributes.get("effect_list", [])[:15]
                 state = attributes.get("effect")

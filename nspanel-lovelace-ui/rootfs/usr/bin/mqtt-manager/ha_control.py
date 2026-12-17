@@ -231,10 +231,19 @@ def handle_buttons(entity_id, btype, value, entity_config=None, action_context=N
                 options = (data.get('attributes') or {}).get("effect_list", [])
             if options:
                 option = options[int(value)]
-                service_data = {
-                    "effect": option
-                }
-                call_ha_service(entity_id, "turn_on", service_data=service_data, action_context=action_context)
+                if isinstance(option, dict):
+                    # Fork: an effect entry may call its own action, e.g. an Aqara preset:
+                    # {name: Party, service: aqara_advanced_lighting.set_dynamic_effect,
+                    #  data: {preset: t1m_party}}
+                    domain, _, service = str(option.get("service", "light.turn_on")).partition(".")
+                    service_data = {"entity_id": entity_id, **(option.get("data") or {})}
+                    call_ha_service(entity_id, service, service_data=service_data,
+                                    action_context=action_context, domain=domain)
+                else:
+                    service_data = {
+                        "effect": option
+                    }
+                    call_ha_service(entity_id, "turn_on", service_data=service_data, action_context=action_context)
         case 'tempUpd':
             temp = int(value)/10
             service_data = {

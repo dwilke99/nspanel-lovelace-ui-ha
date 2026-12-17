@@ -113,6 +113,19 @@ Notes:
   Shortcuts take an optional `icon` (e.g. `mdi:numeric-1-circle-outline`) and `color` (`[r, g, b]`); without a colour the three get teal, amber and rose.
 - Fork: while the card's player is playing, the panel does not switch to the screensaver (`stayOnWhilePlaying: false` turns that off). Once playback stops, the normal `sleepTimeout` runs again.
 
+## Fork: light effects with their own action
+
+An `effectList` on a light entity may mix plain effect names with entries that call an action:
+
+```yaml
+- entity: light.ceiling_ring
+  effectList:
+    - {name: Party, service: aqara_advanced_lighting.set_dynamic_effect, data: {preset: t1m_party, turn_on: true}}
+    - {name: Aus, service: aqara_advanced_lighting.stop_effect}
+```
+
+The light's `entity_id` is added to `data`.
+
 ## `cardThermo`
 
 ```yaml

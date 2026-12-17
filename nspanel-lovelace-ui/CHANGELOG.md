@@ -1,3 +1,7 @@
+## 4.8.14-fork.6
+
+- Light effects: an `effectList` entry may be `{name, service, data}` instead of a plain effect name. Choosing it calls that action for the light, e.g. `aqara_advanced_lighting.set_dynamic_effect` with an Aqara preset.
+
 ## 4.8.14-fork.5
 
 - The play/pause button of the media card follows the player again. Firmware 61 does not redraw it on an update of the open page, so the backend reloads the page (`pageType~cardMedia`) when the icon changes, as the ioBroker script does.
