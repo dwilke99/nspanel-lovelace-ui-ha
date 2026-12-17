@@ -299,6 +299,33 @@ def send_msg_to_panel(service: str, service_data: dict) -> bool:
         logging.exception("Failed to call Home Assistant panel service: %s", service)
         return False
 
+def request(message: dict, timeout=3.0):
+    """Send one websocket command and wait for its result. None on error or timeout."""
+    pending = {"event": Event(), "result": None, "error": None}
+    call_id = send_message(message, pending=pending)
+    if call_id is None:
+        return None
+    try:
+        if not pending["event"].wait(timeout):
+            logging.warning("Timed out waiting for Home Assistant reply to %s", message.get("type"))
+            return None
+        if pending["error"] is not None:
+            return None
+        return pending["result"]
+    finally:
+        with request_lock:
+            if response_buffer.get(call_id) is pending:
+                response_buffer.pop(call_id, None)
+
+
+def call_service_response(domain: str, service: str, service_data: dict, timeout=3.0) -> dict:
+    """Call a service that returns data (return_response), without a target."""
+    result = request({"type": "call_service", "domain": domain, "service": service,
+                      "service_data": service_data, "return_response": True}, timeout=timeout)
+    response = result.get("response") if isinstance(result, dict) else None
+    return response if isinstance(response, dict) else {}
+
+
 def execute_script(entity_name: str, domain: str, service: str, service_data: dict, timeout=0.4) -> dict:
     pending = {"event": Event(), "result": None, "error": None}
     call_id = send_message({

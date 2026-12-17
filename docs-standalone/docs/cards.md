@@ -93,6 +93,7 @@ Notes:
 
 - Set `entity` to the main media entity; the editor requires it for media, thermostat, and alarm cards.
 - Additional `entities` are rendered as action buttons on the bottom row.
+- Fork: for a Music Assistant player the card adds two buttons, playlists and favourites, that open a list of the player's library and start the chosen entry. `musicAssistantLists: false` hides them. The bottom row holds six buttons in all.
 
 ## `cardThermo`
 

@@ -333,7 +333,7 @@ class LovelaceUIPanel:
 
                 # replace iid with real entity id
                 if entity_id.startswith("iid."):
-                    entity = self.find_entity(entity_id.split(".")[1])
+                    entity = self.find_entity(entity_id.split(".")[1].split("?")[0])
                     if entity is None:
                         logging.error("Panel entity %s not found on '%s'", entity_id, self.name)
                         return
@@ -398,7 +398,7 @@ class LovelaceUIPanel:
                 effectList = None
                 # replace iid with real entity id
                 if entity_id.startswith("iid."):
-                    entity = self.find_entity(entity_id.split(".")[1])
+                    entity = self.find_entity(entity_id.split(".")[1].split("?")[0])
                     if entity is not None:
                         entity_id = entity.entity_id
                         if entity_id.startswith("light"):

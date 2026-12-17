@@ -1,4 +1,5 @@
 import libs.home_assistant
+import libs.music_assistant
 from libs.light_temperature import slider_to_kelvin
 from libs.brightness import scheduled_brightness
 import logging
@@ -230,6 +231,8 @@ def handle_buttons(entity_id, btype, value, entity_config=None, action_context=N
                     "effect": option
                 }
                 call_ha_service(entity_id, "turn_on", service_data=service_data, action_context=action_context)
+        case 'mode-playlists' | 'mode-favorites':
+            libs.music_assistant.play(entity_id, btype[len('mode-'):], value)
         case 'tempUpd':
             temp = int(value)/10
             service_data = {

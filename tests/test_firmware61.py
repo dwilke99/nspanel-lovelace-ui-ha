@@ -138,5 +138,93 @@ class Firmware61ThermoTests(unittest.TestCase):
         self.assertEqual(shown[1][0], get_icon_char('fire'))
 
 
+MA_PLAYER = {'entity_id': 'media_player.bath', 'state': 'idle',
+             'attributes': {'mass_player_type': 'player', 'supported_features': 8320575, 'volume_level': 0.3,
+                            'source': 'Music Assistant Queue', 'source_list': [], 'shuffle': False,
+                            'friendly_name': 'Bath'}}
+LIBRARY = {'playlist': [{'name': 'Morning \U0001F31E Mix', 'uri': 'library://playlist/1', 'media_type': 'playlist'},
+                        {'name': 'Rock?~Classics', 'uri': 'library://playlist/2', 'media_type': 'playlist'}]}
+
+
+def fake_library(domain, service, data, timeout=3.0):
+    if data.get('favorite'):
+        return {'items': [{'name': 'Radio Bob', 'uri': 'library://radio/7', 'media_type': 'radio'}]
+                if data['media_type'] == 'radio' else []}
+    return {'items': LIBRARY.get(data['media_type'], [])}
+
+
+class MusicAssistantListTests(unittest.TestCase):
+    def setUp(self):
+        ma = self.ma = ha_cards.libs.music_assistant
+        ma._items.clear()
+        ma._config_entries.clear()
+        self.cache = patch.dict(HA.home_assistant_entity_state_cache, {'media_player.bath': MA_PLAYER}, clear=True)
+        self.cache.start()
+        self.patches = [patch.object(HA, 'request', return_value={'config_entry_id': 'entry1'}),
+                        patch.object(HA, 'call_service_response', side_effect=fake_library)]
+        for p in self.patches:
+            p.start()
+        self.module, self.panel = load_panel()
+        panel = self.panel
+        panel.settings = {'locale': 'de_DE', 'screensaver': {}}
+        panel.model = 'eu'
+        panel.screensaver = ha_cards.Screensaver('de_DE', {'type': 'screensaver', 'entities': []}, panel)
+        self.card = ha_cards.MediaCard('de_DE', {'type': 'cardMedia', 'title': 'Musik Bad',
+                                                 'entity': 'media_player.bath'}, panel)
+        self.card.gen_nav = Mock(return_value='~'.join([''] * 12))
+        panel.cards = {self.card.iid: self.card}
+        panel.hidden_cards = {}
+        panel.current_card = self.card
+        panel.privious_cards = []
+        panel._active_detail = None
+        panel._last_detail_payload = None
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+        self.cache.stop()
+
+    def messages(self):
+        return [call.args[0][1] for call in self.panel.msg_out_queue.put.call_args_list]
+
+    def test_media_card_offers_playlists_and_favorites(self):
+        self.card.render()
+        message = self.messages()[-1]
+        iid = self.card.entities[0].iid
+        self.assertIn(f'~input_sel~iid.{iid}?playlists~{get_icon_char("playlist-play")}~', message)
+        self.assertIn(f'~input_sel~iid.{iid}?favorites~', message)
+        self.assertIn('~Playlisten~', message)
+        self.assertLess(len(message), 600)
+
+    def test_buttons_can_be_switched_off(self):
+        self.card.config['musicAssistantLists'] = False
+        self.card.render()
+        self.assertNotIn('?playlists', self.messages()[-1])
+
+    def test_popup_lists_cleaned_names_and_choice_plays(self):
+        iid = self.card.entities[0].iid
+        self.panel.customrecv_event_callback(f'event,pageOpenDetail,popupInSel,iid.{iid}?playlists')
+        self.assertEqual(self.messages()[-1].split('~')[1:2], [f'iid.{iid}?playlists'])
+        self.assertTrue(self.messages()[-1].endswith('~playlists~~Morning Mix?RockClassics~'))
+        with patch.object(HA, 'call_service', return_value=True) as call:
+            self.panel.customrecv_event_callback('event,buttonPress2,popupInSel,bExit')
+            self.panel.customrecv_event_callback(f'event,buttonPress2,iid.{iid}?playlists,mode-playlists,1')
+        call.assert_called_once_with('media_player.bath', 'music_assistant', 'play_media',
+                                     {'media_id': 'library://playlist/2', 'media_type': 'playlist',
+                                      'enqueue': 'replace'})
+
+    def test_favorites_cover_all_media_types(self):
+        iid = self.card.entities[0].iid
+        self.panel.customrecv_event_callback(f'event,pageOpenDetail,popupInSel,iid.{iid}?favorites')
+        self.assertTrue(self.messages()[-1].endswith('~favorites~~Radio Bob~'))
+
+    def test_long_lists_are_cut_to_fit_the_popup(self):
+        many = [{'name': f'Playlist number {i:03d} with long name', 'uri': f'u{i}'} for i in range(100)]
+        with patch.dict(LIBRARY, {'playlist': many}):
+            items = self.ma.get_items('media_player.bath', 'playlists')
+        self.assertLessEqual(sum(len(label) + 1 for label, _, _ in items), self.ma.MAX_LIST_LENGTH)
+        self.assertTrue(all(len(label) <= self.ma.MAX_NAME for label, _, _ in items))
+
+
 if __name__ == '__main__':
     unittest.main()

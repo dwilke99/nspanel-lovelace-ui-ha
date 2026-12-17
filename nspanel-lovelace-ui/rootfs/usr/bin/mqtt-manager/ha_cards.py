@@ -1,4 +1,5 @@
 import libs.home_assistant
+import libs.music_assistant
 import libs.panel_cmd
 from libs.light_temperature import temperature_slider
 from libs.sensor_display import format_sensor_value
@@ -497,6 +498,14 @@ class MediaCard(HACard):
         button_str = ""
         for e in self.entities[1:]:
             button_str += e.render()
+        # Fork: playlists and favourites of Music Assistant players, like the ioBroker script
+        if libs.music_assistant.is_player(main_entity.attributes) and self.config.get("musicAssistantLists", True):
+            color = rgb_dec565([3, 169, 244])
+            for kind, icon, label in (("playlists", "playlist-play", "Playlisten"),
+                                      ("favorites", "playlist-star", "Favoriten")):
+                if self.locale and not self.locale.startswith("de"):
+                    label = kind.capitalize()
+                button_str += f"~input_sel~iid.{main_entity.iid}?{kind}~{get_icon_char(icon)}~{color}~{label}~"
         result = f"{self.title}~{self.gen_nav()}~{main_entity.entity_id}~{title}~~{author}~~{volume}~{iconplaypause}~{onoffbutton}~{shuffleBtn}{media_icon}{button_str}"
         libs.panel_cmd.entityUpd(self.panel.msg_out_queue, self.panel.sendTopic, result)
 
@@ -955,6 +964,10 @@ def detail_open(locale, detail_type, ha_entity_id, entity_id, msg_out_queue, sen
 
         case 'popupInSel' | 'input_select' | 'select' | 'media_player':
             hatype = ha_entity_id.split(".")[0]
+            _, ma_list = libs.music_assistant.split_list_id(entity_id)
+            if ma_list:
+                icon_color = rgb_dec565([3, 169, 244])
+                return libs.music_assistant.detail_payload(entity_id, ha_entity_id, ma_list, icon_color)
             options = []
             icon_color = 0
             icon_color = ha_colors.get_entity_color(detail_type, state, attributes)

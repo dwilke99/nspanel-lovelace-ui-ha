@@ -1,3 +1,8 @@
+## 4.8.14-fork.2
+
+- Media cards of Music Assistant players get two buttons, playlists and favourites, like the ioBroker script. Each opens `popupInSel` with the player's library (`music_assistant.get_library`, cached for five minutes); a choice starts it with `music_assistant.play_media`. Favourites cover playlists, albums, artists, radio stations and tracks marked as favourite in Music Assistant. Turn the buttons off with `musicAssistantLists: false` on the card.
+- Names are cleaned for the panel font (no emoji, `~` or `?`), shortened to 22 characters, and the list is cut to what the popup can hold.
+
 ## 4.8.14-fork.1
 
 Fork for the ioBroker display firmware 61 (5.1.1).
