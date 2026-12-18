@@ -11,7 +11,7 @@ import yaml
 from libs.brightness import validate_brightness
 from firmware import firmware_settings
 
-CARD_TYPES = ["cardEntities", "cardGrid", "cardQR", "cardPower", "cardMedia",
+CARD_TYPES = ["cardEntities", "cardGrid", "cardGrid3", "cardQR", "cardPower", "cardMedia",
               "cardThermo", "cardAlarm", "cardUnlock"]
 MAX_BYTES = 1024 * 1024
 

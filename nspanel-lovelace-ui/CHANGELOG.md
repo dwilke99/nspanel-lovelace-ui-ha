@@ -1,3 +1,7 @@
+## 4.8.14-fork.8
+
+- New card type `cardGrid3` (firmware 61): four large tiles in a 2×2 grid, e.g. for scenes.
+
 ## 4.8.14-fork.7
 
 - `effectList: []` on a light hides the effect button in the light popup, for lights whose effect list Home Assistant reports but that have no useful effects.

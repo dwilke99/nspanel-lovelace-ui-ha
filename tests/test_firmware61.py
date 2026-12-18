@@ -98,6 +98,37 @@ class Firmware61PanelTests(unittest.TestCase):
         self.assertEqual(self.messages(), [])
 
 
+class Firmware61GridTests(unittest.TestCase):
+    def test_grid3_shows_four_large_tiles_and_runs_scenes(self):
+        scene = {'entity_id': 'scene.bath', 'state': 'scening', 'attributes': {'friendly_name': 'Baden'}}
+        with patch.dict(HA.home_assistant_entity_state_cache, {'scene.bath': scene}, clear=True):
+            module, panel = load_panel()
+            panel.settings = {'locale': 'en_US', 'screensaver': {}}
+            panel.model = 'eu'
+            panel.screensaver = ha_cards.Screensaver('en_US', {'type': 'screensaver', 'entities': []}, panel)
+            panel._active_detail = None
+            panel._last_detail_payload = None
+            _, card = ha_cards.card_factory('en_US', {'type': 'cardGrid3', 'title': 'Szenen', 'entities': [
+                {'entity': 'scene.bath', 'name': 'Baden', 'font': 'large'}]}, panel)
+            self.assertEqual(card.type, 'cardGrid3')
+            panel.cards = {card.iid: card}
+            panel.hidden_cards = {}
+            panel.current_card = card
+            panel.privious_cards = []
+            panel.render_current_page(switchPages=True)
+            sent = [c.args[0][1] for c in panel.msg_out_queue.put.call_args_list]
+            self.assertEqual(sent[0], 'pageType~cardGrid3')
+            tile = sent[-1].split('~')[14:19]
+            self.assertEqual(tile[0], 'button')
+            self.assertTrue(tile[2].endswith('\u00ac3'))
+            self.assertEqual(tile[4], 'Baden')
+            iid = card.entities[0].iid
+            with patch.object(HA, 'call_service', return_value=True) as call:
+                panel.customrecv_event_callback(f'event,buttonPress2,iid.{iid},button')
+            call.assert_called_once_with(entity_name='scene.bath', domain='scene', service='turn_on',
+                                         service_data={})
+
+
 class Firmware61ControlTests(unittest.TestCase):
     def test_media_shuffle_uses_shuffle_set(self):
         player = {'state': 'playing', 'attributes': {'shuffle': False}}

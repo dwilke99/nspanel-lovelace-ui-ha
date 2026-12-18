@@ -277,7 +277,7 @@ class HAEntity(panel_cards.Entity):
                         value = value[:-1]
 
                 # Keep grid values unitless so the TFT retains the font suffix.
-                if cardType in ["cardGrid", "cardGrid2"] and not self.icon_overwrite:
+                if cardType in ["cardGrid", "cardGrid2", "cardGrid3"] and not self.icon_overwrite:
                     icon_char = value
                 if device_class != "temperature":
                     value = value + " "
@@ -328,7 +328,7 @@ class HAEntity(panel_cards.Entity):
 
 
         # Grid icon/value fonts use TFT IDs 0–3, unlike screensaver status fonts.
-        if cardType in ("cardGrid", "cardGrid2"):
+        if cardType in ("cardGrid", "cardGrid2", "cardGrid3"):
             grid_font = {"small": 0, "medium-icon": 1, "medium": 2, "large": 3}.get(self.config.get("font"))
             if grid_font is not None:
                 icon_char = f"{icon_char}¬{grid_font}"
@@ -830,7 +830,7 @@ class Screensaver(HACard):
 
 def card_factory(locale, settings, panel):
     match settings["type"]:
-        case 'cardEntities' | 'cardGrid':
+        case 'cardEntities' | 'cardGrid' | 'cardGrid3':
             card = EntitiesCard(locale, settings, panel)
         case 'cardQR':
             card = QRCard(locale, settings, panel)

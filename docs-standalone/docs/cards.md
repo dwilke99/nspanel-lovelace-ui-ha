@@ -4,6 +4,7 @@
 
 - `cardEntities`
 - `cardGrid`
+- `cardGrid3` (fork, firmware 61)
 - `cardQR`
 - `cardPower`
 - `cardMedia`
@@ -19,7 +20,7 @@ key | required | type | description
 `title` | no | string | Card title.
 `key` | no | string | Navigation key used by `navigate.<key>`.
 
-## `cardEntities` and `cardGrid`
+## `cardEntities`, `cardGrid` and `cardGrid3`
 
 ```yaml
 - type: cardEntities
@@ -33,6 +34,16 @@ key | required | type | description
 
 - `entities` is required.
 - `cardGrid` auto-switches to `cardGrid2` if more than 6 entities are present.
+- Fork: `cardGrid3` shows four large tiles (2×2), for example for scenes. It needs display firmware 61 and shows at most 4 entities.
+
+```yaml
+- type: cardGrid3
+  title: Szenen
+  entities:
+    - entity: scene.baden
+      name: Baden
+      icon: mdi:bathtub
+```
 
 ## `cardQR`
 
