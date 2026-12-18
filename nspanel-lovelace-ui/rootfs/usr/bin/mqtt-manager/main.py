@@ -14,6 +14,7 @@ import signal
 import sys
 from queue import Queue
 from mqtt import MqttManager
+from libs.mqtt_settings import MQTTConfigurationError, resolve_mqtt
 
 logging.getLogger("watchdog").propagate = False
 
@@ -47,6 +48,11 @@ def on_ha_update(entity_id):
         except Exception:
             logging.exception("Failed to enqueue HA update for entity '%s'", entity_id)
 
+def refresh_panels_after_reconnect():
+    for queue in panel_in_queues.values():
+        queue.put(("MQTT:", "event,renderCurrentPage"))
+
+
 def on_ha_panel_event(device_id, msg):
     global panel_in_queues
 
@@ -64,7 +70,7 @@ def process_output_to_panel():
             service = msg[0] + "_nspanelui_api_call"
             service_data = {
                 "data": msg[1],
-                "command": 2
+                "command": msg[2] if len(msg) > 2 else 2
             }
             libs.home_assistant.send_msg_to_panel(
                 service=service,
@@ -76,15 +82,27 @@ def process_output_to_panel():
 
 def connect():
     global settings, panel_out_queue
-    ha_is_configured = settings["home_assistant_address"] != "" and settings["home_assistant_token"] != ""
-    if "mqtt_server" in settings and not "use_ha_api" in settings:
-        MqttManager(settings, panel_out_queue, panel_in_queues)
+    while not settings.get("use_ha_api"):
+        try:
+            mqtt_settings = resolve_mqtt(settings)
+        except MQTTConfigurationError as exc:
+            logging.error("%s Retrying in 10 seconds; the configuration editor remains available.", exc)
+            time.sleep(10)
+            # Re-read YAML and environment settings, not an earlier failed discovery.
+            while not get_config(get_config_file()):
+                logging.error("Cannot reload panel configuration. Retrying in 10 seconds.")
+                time.sleep(10)
+            continue
+        MqttManager(mqtt_settings, panel_out_queue, panel_in_queues)
+        break
     else:
         logging.info("MQTT values not configured, will not connect.")
 
+    ha_is_configured = bool(settings.get("home_assistant_address") and settings.get("home_assistant_token"))
     # MQTT Connected, start APIs if configured
     if ha_is_configured:
         libs.home_assistant.init(settings, on_ha_update)
+        libs.home_assistant.register_on_connect_handler(refresh_panels_after_reconnect)
         libs.home_assistant.connect()
     else:
         logging.info("Home Assistant values not configured, will not connect.")
@@ -109,7 +127,7 @@ def setup_panels():
         if "timeZone" not in settings_panel:
             settings_panel["timeZone"] = settings.get("timeZone", "Europe/Berlin")
         if "locale" not in settings_panel:
-            settings_panel["timezone"] = settings.get("locale", "en_US")
+            settings_panel["locale"] = settings.get("locale", "en_US")
         if "hiddenCards" not in settings_panel:
             settings_panel["hiddenCards"] = settings.get("hiddenCards", [])
 
@@ -121,7 +139,7 @@ def setup_panels():
 
 def panel_thread_target(queue_in, name, settings_panel, queue_out):
     try:
-        panel = LovelaceUIPanel(name, settings_panel, queue_out)
+        panel = LovelaceUIPanel(name, settings_panel, queue_out, use_ha_api=bool(settings.get("use_ha_api")))
     except Exception:
         logging.exception("Failed to initialize panel thread for '%s'", name)
         return
@@ -170,6 +188,10 @@ def get_config(file):
             logging.exception("Something went wrong while parsing yaml file")
         return False
 
+    if not isinstance(settings, dict) or not isinstance(settings.get("nspanels"), dict):
+        logging.error("Config must contain a nspanels mapping")
+        return False
+
     if not settings.get("mqtt_username"):
         settings["mqtt_username"] = os.getenv('MQTT_USER')
     if not settings.get("mqtt_password"):
@@ -196,15 +218,14 @@ def config_watch():
             self.base_paths = base_paths
 
         def dispatch(self, event):
-            for base_path in self.base_paths:
-                if event.src_path.endswith(base_path):
-                    super(ConfigChangeEventHandler, self).dispatch(event)
-                    return
-
-        def on_modified(self, event):
-            logging.info('Modification detected. Reloading panels.')
-            pid = os.getpid()
-            os.kill(pid, signal.SIGTERM)
+            if event.is_directory or event.event_type not in {"modified", "created", "moved", "deleted"}:
+                return
+            paths = {os.path.abspath(event.src_path)}
+            if getattr(event, "dest_path", None):
+                paths.add(os.path.abspath(event.dest_path))
+            if any(os.path.abspath(path) in paths for path in self.base_paths):
+                logging.info('Configuration changed. Reloading panels.')
+                os.kill(os.getpid(), signal.SIGUSR1)
 
     logging.info('Watching for changes in config file')
     project_files = []
@@ -226,7 +247,7 @@ def signal_handler(signum, frame):
     os.execl(python, python, *sys.argv)
 
 if __name__ == '__main__':
-    signal.signal(signal.SIGTERM, signal_handler)
+    signal.signal(signal.SIGUSR1, signal_handler)
     threading.Thread(target=config_watch).start()
     if (get_config(get_config_file())):
         connect()
